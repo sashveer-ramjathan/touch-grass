@@ -81,6 +81,21 @@ container instead, for example `scripts/in-docker.sh cargo test --workspace`, or
 `scripts/in-docker.sh cargo run --release -p grass-tui` to play there, and
 `scripts/in-docker.sh scripts/build-web.sh` for the WebAssembly core.
 
+## Releases
+
+Set the version in `Cargo.toml` (`[workspace.package]`) and `shells/vscode/package.json`, then push a
+tag that matches it:
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+The `release` workflow builds `touchgrass` for Linux, Windows and both kinds of Mac, packages the VS
+Code extension, and publishes them with checksums as a GitHub release. Running the workflow by hand
+(Actions, release, Run workflow) builds the same files and attaches them to the run without
+publishing. The programs are not code-signed yet, so a managed Windows machine or macOS Gatekeeper
+may refuse to run them.
+
 ## Decisions
 
 | Question | Decision |
@@ -93,7 +108,7 @@ container instead, for example `scripts/in-docker.sh cargo test --workspace`, or
 
 ## Roadmap
 
-- [ ] **M0 Repository and pipelines:** private repo, workspace, CI on Linux, Windows and macOS (done); release pipeline (to do).
+- [x] **M0 Repository and pipelines:** private repo, workspace, CI on Linux, Windows and macOS, release pipeline.
 - [ ] **M1 Grass in the terminal:** live `touchgrass` with brushing, cutting, regrowth, wind, weather and one animal (done); checking mouse-motion reporting inside Herdr, VS Code and JetBrains terminals (to do).
 - [ ] **M2 Grass in VS Code:** GPU renderer on the WebAssembly core, software fallback, the extension with settings, shared progress and a status bar item (done, checked in a browser under the webview's security policy); trying the packaged extension inside VS Code itself (to do).
 - [ ] **M3 The world:** twelve regions, animal behaviour, live weather and location.

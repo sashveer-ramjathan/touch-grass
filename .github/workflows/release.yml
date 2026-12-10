@@ -1,0 +1,165 @@
+name: release
+
+# Pushing a tag like v0.1.0 builds the terminal app for Linux, Windows and macOS and the VS Code
+# extension, and publishes them as a GitHub release. Running it by hand builds the same files and
+# attaches them to the run, without publishing anything.
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  version:
+    name: check the version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the version, and check a tag agrees with it
+        id: read
+        run: |
+          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          extension=$(jq -r .version shells/vscode/package.json)
+          echo "workspace $version, extension $extension, ref $GITHUB_REF"
+          [ -n "$version" ] || { echo "::error::no version in Cargo.toml"; exit 1; }
+          [ "$version" = "$extension" ] || { echo "::error::Cargo.toml says $version but shells/vscode/package.json says $extension"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match version $version"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  terminal:
+    name: terminal app (${{ matrix.os }})
+    needs: version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            targets: x86_64-unknown-linux-gnu
+          - os: windows-latest
+            targets: x86_64-pc-windows-msvc
+          # One macOS job builds for both kinds of Mac: its minutes cost ten times as much.
+          - os: macos-latest
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+      - name: Build and pack
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          TARGETS: ${{ matrix.targets }}
+        run: |
+          mkdir -p dist
+          for target in $TARGETS; do
+            rustup target add "$target"
+            cargo build --release --locked -p grass-tui --target "$target"
+            name="touchgrass-$VERSION-$target"
+            mkdir -p "pack/$name"
+            cp README.md "pack/$name/"
+            if [ "$RUNNER_OS" = Windows ]; then
+              cp "target/$target/release/touchgrass.exe" "pack/$name/"
+              (cd pack && 7z a -bso0 "../dist/$name.zip" "$name")
+            else
+              cp "target/$target/release/touchgrass" "pack/$name/"
+              tar -C pack -czf "dist/$name.tar.gz" "$name"
+            fi
+          done
+          ls -l dist
+      - name: Run what was built
+        shell: bash
+        env:
+          TARGETS: ${{ matrix.targets }}
+        run: |
+          # The first target is the runner's own kind of machine, so it can be run here.
+          first=${TARGETS%% *}
+          "target/$first/release/touchgrass" version
+          COLUMNS=80 LINES=20 "target/$first/release/touchgrass" preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: terminal-${{ matrix.os }}
+          path: dist/*
+          if-no-files-found: error
+
+  vscode:
+    name: VS Code extension
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      TOUCHGRASS_TOOLS: /home/runner/.cache/touch-grass-tools
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Cache the wasm-bindgen tool
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.TOUCHGRASS_TOOLS }}
+          key: wasm-bindgen-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - run: bash scripts/build-web.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: shells/vscode/package-lock.json
+      - name: Test and package
+        working-directory: shells/vscode
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run check:web
+          npm test
+          npm run package
+          mkdir -p ../../dist
+          mv touch-grass.vsix "../../dist/touch-grass-$VERSION.vsix"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vscode
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: publish the release
+    if: github.ref_type == 'tag'
+    needs: [version, terminal, vscode]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Write the checksums
+        working-directory: dist
+        run: |
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Touch Grass $GITHUB_REF_NAME" \
+            --generate-notes \
+            --verify-tag
