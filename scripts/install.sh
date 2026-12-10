@@ -6,7 +6,7 @@
 #   sh scripts/install.sh --from DIR         from release files already downloaded into DIR
 #   sh scripts/install.sh --to DIR           where to put it (default: ~/.local/bin)
 #
-# The repository is private, so downloading needs the GitHub CLI, signed in (gh auth login).
+# Downloads come straight from the release on GitHub, with curl or wget. Running it again updates.
 # On Windows use scripts/install.ps1.
 set -eu
 
@@ -54,14 +54,28 @@ if [ -n "$from" ]; then
   [ -d "$from" ] || fail "$from is not a folder"
   dir=$from
 else
-  command -v gh >/dev/null 2>&1 ||
-    fail "downloading needs the GitHub CLI (https://cli.github.com), signed in with 'gh auth login'. Or download the release files yourself and pass --from DIR."
   dir=$work/release
   mkdir -p "$dir"
-  # With no tag, gh downloads the latest release.
-  gh release download ${version:+"v$version"} --repo "$repo" --dir "$dir" \
-    --pattern "touchgrass-*-$target.tar.gz" --pattern SHA256SUMS ||
-    fail "the release could not be downloaded. Is gh signed in (gh auth status), and does the release exist?"
+  # TOUCHGRASS_URL is where the releases are; the tests point it at a folder.
+  base=${TOUCHGRASS_URL:-https://github.com/$repo}
+  if command -v curl >/dev/null 2>&1; then
+    fetch() { curl -fsSL --retry 2 -o "$2" "$1"; }
+    # The address of the latest release redirects to the page of its tag.
+    latest() { curl -fsSLI -o /dev/null -w '%{url_effective}' "$base/releases/latest" | sed -n 's|.*/releases/tag/v||p'; }
+  elif command -v wget >/dev/null 2>&1; then
+    fetch() { wget -q -O "$2" "$1"; }
+    latest() { wget -q -S --spider "$base/releases/latest" 2>&1 | sed -n 's|.*[Ll]ocation: .*/releases/tag/v||p' | tr -d '\r' | tail -n 1; }
+  else
+    fail "downloading needs curl or wget. Or download the release files yourself and pass --from DIR."
+  fi
+  if [ -z "$version" ]; then
+    version=$(latest) || version=
+    [ -n "$version" ] || fail "could not find the latest release at $base/releases (is there one yet?). Pass --version to name one."
+  fi
+  for file in "touchgrass-$version-$target.tar.gz" SHA256SUMS; do
+    fetch "$base/releases/download/v$version/$file" "$dir/$file" ||
+      fail "could not download $file for version $version from $base/releases. Does that release exist, and does it have a build for $target?"
+  done
 fi
 
 # With several versions in the folder and none asked for, the last by name is taken.

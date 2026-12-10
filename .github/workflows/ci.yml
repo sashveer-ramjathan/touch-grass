@@ -38,6 +38,10 @@ jobs:
           else
             node scripts/check-pi.mjs --all
           fi
+      - name: One version, in every file that carries it
+        run: |
+          node --test scripts/tests/version.test.mjs
+          node scripts/version.mjs check
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check

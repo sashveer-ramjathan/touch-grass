@@ -6,7 +6,7 @@
 #   ... -To DIR        where to put it (default: %LOCALAPPDATA%\Programs\touch-grass)
 #   ... -AddToPath     also add that folder to your user PATH
 #
-# The repository is private, so downloading needs the GitHub CLI, signed in (gh auth login).
+# Downloads come straight from the release on GitHub. Running it again updates.
 # On macOS and Linux use scripts/install.sh.
 param(
     [string]$Version = '',
@@ -30,17 +30,31 @@ try {
         if (-not (Test-Path -PathType Container $From)) { throw "$From is not a folder" }
         $dir = (Resolve-Path $From).Path
     } else {
-        if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
-            throw "Downloading needs the GitHub CLI (https://cli.github.com), signed in with 'gh auth login'. Or download the release files yourself and pass -From DIR."
-        }
         $dir = Join-Path $work 'release'
         New-Item -ItemType Directory -Path $dir | Out-Null
-        # With no tag, gh downloads the latest release.
-        $tag = @()
-        if ($Version) { $tag = @("v$Version") }
-        & gh release download @tag --repo $repo --dir $dir --pattern "touchgrass-*-$target.zip" --pattern SHA256SUMS
-        if ($LASTEXITCODE -ne 0) {
-            throw 'The release could not be downloaded. Is gh signed in (gh auth status), and does the release exist?'
+        # Windows PowerShell 5.1 does not offer TLS 1.2 unless asked, and GitHub accepts nothing older.
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $progress = $ProgressPreference
+        $ProgressPreference = 'SilentlyContinue'   # the progress bar makes downloads many times slower
+        try {
+            if (-not $Version) {
+                try {
+                    $latest = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers @{ 'User-Agent' = 'touch-grass-install' }
+                } catch {
+                    throw "Could not find the latest release of $repo (is there one yet?). Pass -Version to name one."
+                }
+                $Version = ([string]$latest.tag_name).TrimStart('v')
+                if (-not $Version) { throw "The latest release of $repo has no version. Pass -Version to name one." }
+            }
+            foreach ($file in @("touchgrass-$Version-$target.zip", 'SHA256SUMS')) {
+                try {
+                    Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/$repo/releases/download/v$Version/$file" -OutFile (Join-Path $dir $file)
+                } catch {
+                    throw "Could not download $file for version $Version. Does that release exist?"
+                }
+            }
+        } finally {
+            $ProgressPreference = $progress
         }
     }
 

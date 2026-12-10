@@ -117,12 +117,27 @@ check "a folder that is not there fails" "$?" 1
 out=$(sh "$install" --help 2>&1)
 has "help lists the options" "$out" "--from DIR"
 
-# With no gh, downloading says what is needed instead of failing obscurely.
-out=$(PATH=/usr/bin:/bin sh "$install" --to "$scratch/dl" 2>&1)
-if PATH=/usr/bin:/bin command -v gh >/dev/null 2>&1; then
-  passed=$((passed + 1))
-else
-  has "without the GitHub CLI it says how to get the files" "$out" "GitHub CLI"
+# Downloading: a folder laid out like the releases on GitHub stands in for them.
+if command -v curl >/dev/null 2>&1; then
+  site=$scratch/site
+  mkdir -p "$site/releases/download/v0.2.0"
+  release "$site/releases/download/v0.2.0" 0.2.0
+  sums "$site/releases/download/v0.2.0"
+  out=$(TOUCHGRASS_URL="file://$site" sh "$install" --version 0.2.0 --to "$scratch/dl" 2>&1)
+  check "a named version is downloaded and installed" "$?" 0
+  check "what was downloaded runs" "$("$scratch/dl/touchgrass" version 2>&1)" "touchgrass 0.2.0"
+  out=$(TOUCHGRASS_URL="file://$site" sh "$install" --version 9.9.9 --to "$scratch/dl9" 2>&1)
+  check "a version with no release fails" "$?" 1
+  has "and says which file it could not get" "$out" "could not download touchgrass-9.9.9"
+  echo tampered >> "$site/releases/download/v0.2.0/touchgrass-0.2.0-$target.tar.gz"
+  out=$(TOUCHGRASS_URL="file://$site" sh "$install" --version 0.2.0 --to "$scratch/dl-bad" 2>&1)
+  check "a download that does not match its checksum is refused" "$?" 1
+  installed=no
+  [ -e "$scratch/dl-bad/touchgrass" ] && installed=yes
+  check "and nothing is installed from it" "$installed" no
+  out=$(TOUCHGRASS_URL="file://$scratch/empty-site" sh "$install" --to "$scratch/dl-none" 2>&1)
+  check "with no release to be found, it fails" "$?" 1
+  has "and suggests naming a version" "$out" "Pass --version"
 fi
 
 echo "install tests: $passed passed, $failed failed"
