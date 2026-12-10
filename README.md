@@ -2,9 +2,10 @@
 
 <img src="docs/images/banner.svg" alt="Touch Grass: go outside without leaving your editor" width="100%">
 
-**A small meadow you can brush, cut and water**, with real weather from a city you choose and an
-animal that gets used to you.<br>
-For VS Code, JetBrains IDEs, Herdr, Claude Code and the terminal. One Rust core underneath all of them.
+**You were told to touch grass. Now you can, without closing the laptop.**<br>
+A small meadow you can brush, cut and water, with real weather from a city you choose and an animal
+that judges how fast you move your mouse.<br>
+For VS Code, JetBrains IDEs, Herdr, Claude Code and the terminal. Irresponsibly over-engineered in Rust.
 
 [![ci](https://github.com/sashveer-ramjathan/touch-grass/actions/workflows/ci.yml/badge.svg)](https://github.com/sashveer-ramjathan/touch-grass/actions/workflows/ci.yml)
 ![Rust 2024](https://img.shields.io/badge/Rust-2024%20edition-b7410e)
@@ -12,24 +13,91 @@ For VS Code, JetBrains IDEs, Herdr, Claude Code and the terminal. One Rust core 
 ![VS Code extension](https://img.shields.io/badge/VS%20Code-extension-007acc)
 ![JetBrains plugin](https://img.shields.io/badge/JetBrains-plugin-fe315d)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)
-![Windows, macOS, Linux](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-4f9644)
+![Windows, macOS, Linux](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-4f9644)<br>
+![grass: touched](https://img.shields.io/badge/grass-touched-4f9644)
+![pollen: 0](https://img.shields.io/badge/pollen-0-f2c94c)
+![sunscreen: not required](https://img.shields.io/badge/sunscreen-not%20required-e9a23b)
+![going outside: optional](https://img.shields.io/badge/going%20outside-optional-8b6f5a)
 
-[Install](#install) · [The world](#the-world) · [The game](#the-game) · [How it works](#how-it-works) · [Project tree](#project-tree) · [Develop](#develop) · [Roadmap](#roadmap)
+[Why](#why-does-this-exist) · [Install](#install) · [The world](#the-world) · [The game](#the-game) · [The science](#is-there-any-science-to-this) · [How it works](#how-it-works) · [Project tree](#project-tree) · [FAQ](#faq) · [Roadmap](#roadmap)
 
 <img src="docs/images/demo.png" alt="The meadow on the Cape Peninsula: grass leaning in a breeze and a dassie that has come over to the hand" width="88%">
 
 </div>
+
+> **Nobody:**<br>
+> **Absolutely nobody:**<br>
+> **Me:** writes a spring simulation in Rust, compiles it to WebAssembly and ships it to five
+> different hosts, so that I can technically say I touched grass today.
 
 > [!NOTE]
 > **Status: early.** The terminal meadow, the VS Code extension, the Claude Code plugin and the
 > Herdr panel work. The JetBrains plugin builds and passes its tests but has not yet been tried in a
 > running IDE. There is no tagged release yet, so installing means building from source for now.
 
+> [!WARNING]
+> This does not count as going outside. Your doctor, your mother and
+> [Merriam-Webster](https://www.merriam-webster.com/dictionary/touch%20grass) all agree on this.
+
+## Why does this exist
+
+<div align="center">
+<img src="docs/images/meme-renderer.png" alt="The meadow, captioned: they told me to touch grass, they did not specify a renderer" width="72%">
+</div>
+
+Somewhere on the internet, right now, someone is telling someone else to *go touch grass*. It means
+you have been online too long and should rejoin the physical world for a bit. It is good advice.
+This project is what happens when you take it literally and still refuse to stand up.
+
+```mermaid
+timeline
+    title A short history of being told to go outside
+    2015 : The earliest known examples appear on Twitter
+    2016 : First known use, according to Merriam-Webster
+    2021 : Peak touch grass. It is the standard reply to any opinion
+    2024 : Merriam-Webster adds it to the dictionary
+    2026 : Somebody implements it in Rust instead of going outside
+```
+
+The dictionary's definition is *"to participate in normal activities in the real world especially as
+opposed to online experiences and interactions"*. We have read it carefully and built the opposite.
+(History from [Know Your Meme](https://knowyourmeme.com/memes/touch-grass),
+[Merriam-Webster](https://www.merriam-webster.com/dictionary/touch%20grass) and
+[NPR](https://www.npr.org/2024/10/04/g-s1-26417/new-words-phrases-added-merriam-webster).)
+
+### Real grass versus this
+
+<div align="center">
+<img src="docs/images/meme-dassie.png" alt="A dassie declines going outside (weather, pollen, other people) and approves of a thousand blades of grass simulated in Rust in the side bar, with CI on three operating systems" width="56%">
+</div>
+
+| | Real grass | Touch Grass |
+|---|---|---|
+| Pollen | Yes | No |
+| Bugs | Yes | Only the software kind |
+| Works during a stand-up | Frowned upon | Side bar |
+| Weather | Whatever you get | Whatever Reykjavik is getting |
+| Needs shoes | Usually | No |
+| Has CI | No | Linux, Windows and macOS |
+| Unit tests | 0 | More than 200 |
+| Vitamin D | Yes | No. Please also go outside |
+| Wildlife | Will not come near you | Comes over if you sit still, like a real one, but faster |
+| Frame rate | Limited by your eyes | Limited by your GPU |
+
+And the four stages of enlightenment:
+
+| | |
+|---|---|
+| 🧠 | Going for a walk |
+| 🧠✨ | Looking at a photo of a meadow |
+| 🧠⚡ | A meadow in your terminal, drawn in braille |
+| 🌌🧠 | A GPU meadow in your side bar that copies the live weather of a city you are not in, with a hedgehog that has opinions about you |
+
 ## What you get
 
 | | |
 |---|---|
-| 🌾 **Grass that answers your hand** | Thousands of blades on springs. Brush them, press them flat, cut them, water them, and watch them grow back |
+| 🌾 **Grass that answers your hand** | A thousand-odd blades on springs. Brush them, press them flat, cut them, water them, and watch them grow back |
 | 🌍 **Twelve real places** | From the Highveld to Hokkaido, each with its own grass, light and resident animal |
 | 🌦️ **The real sky** | Type a city and the meadow copies its weather, wind direction and time of day |
 | 🦔 **An animal that learns you** | Keep still and it comes over. Stroke it and it trusts you. Rush it and it bolts, curls up or pounces, as its species does |
@@ -37,11 +105,13 @@ For VS Code, JetBrains IDEs, Herdr, Claude Code and the terminal. One Rust core 
 | 🧘 **A break that pays** | A calm meter, deep breaths, and bonus XP for stepping outside while Claude is at its usage limit |
 | 🔌 **Everywhere you work** | One progress file shared by the editor, the IDE, the terminal and Herdr, so your level and streak follow you |
 | 🪶 **Light and private** | No account, no telemetry. No network at all unless you ask for live weather |
+| 🤡 **A sense of proportion** | None. It has a release pipeline |
 
 ## Install
 
-The quickest way is to let your coding agent do it. Open this repository in Claude Code, Codex,
-Cursor, Copilot, Gemini CLI or another agent and say, naming the platform you want:
+The quickest way is to make a robot do it, which is very much in the spirit of the thing. Open this
+repository in Claude Code, Codex, Cursor, Copilot, Gemini CLI or another agent and say, naming the
+platform you want:
 
 > *"Read INSTALL.md and install Touch Grass for VS Code."*
 
@@ -129,7 +199,8 @@ Gatekeeper may refuse to run the terminal program, and the install scripts say s
 <img src="docs/images/regions.png" alt="Six meadows: Iceland in the snow at night, the Maasai Mara at dusk, the Highveld in a storm, Hokkaido in the rain, the Swiss Alps at dawn and Rottnest Island by day" width="100%">
 
 Twelve regions, each with its own grass (height, density, stiffness, seed heads), an animal that
-lives there, and a stamp you earn by doing the thing that place is known for.
+lives there, and a stamp you earn by doing the thing that place is known for. Yes, the grass has a
+stiffness parameter per country. No, nobody asked.
 
 | Region | Who lives there | Its stamp | How you earn it |
 |---|---|---|---|
@@ -149,7 +220,8 @@ lives there, and a stamp you earn by doing the thing that place is known for.
 Five kinds of weather (clear, breeze, rain, storm, snow) and four times of day (dawn, day, dusk,
 night). Pick them by hand, or give a city and let the real sky decide: the meadow asks
 [Open-Meteo](https://open-meteo.com) for the weather, wind direction and daylight there and refreshes
-every quarter of an hour.
+every quarter of an hour. This means you can sit indoors, in the rain, watching it rain on fake grass
+in a city where it is also raining. We consider this the intended experience.
 
 ## The game
 
@@ -159,14 +231,17 @@ every quarter of an hour.
   waters.
 - **The resident.** Keep your hand still and it may come over. Stroke it gently and trust builds, and
   that trust is remembered per region. Move too fast and a meerkat goes down its burrow, a hedgehog
-  curls up, a serval pounces. The quokka is simply friendly.
+  curls up, a serval pounces. The quokka is simply friendly, because quokkas are. The hedgehog is
+  the only reviewer who will never approve you on the first pass.
 - **Calm.** Slow, steady movement fills the calm meter and thrashing drains it. A full meter is a
   deep breath, which pays more than anything else and which some stamps ask for.
 - **Quests.** Three new ones a day and five for each region. Finish all five in a region and its
   stamp turns gold.
 - **The field guide** (`G`) shows quests, stamps, regions and badges, and **this week's recap**: a
   card you can copy or save as a picture.
-- **Sound** is synthesized (wind, rain, the brush of grass, a purr) and stays off until you turn it on (`M`).
+- **Sound** is synthesized (wind, rain, the brush of grass, a purr) and stays off until you turn it
+  on (`M`), so the meadow will not out you in a meeting.
+- **A streak**, because nothing says "relax" like an obligation to relax every day.
 
 <div align="center">
 <img src="docs/images/recap-card.png" alt="The weekly recap card: outside 5 days of the last 7, with a bar for each day and the week's totals" width="62%">
@@ -174,7 +249,8 @@ every quarter of an hour.
 
 ### In the terminal
 
-The same meadow drawn in braille, driven by the mouse, at 30 frames a second by default.
+The same meadow drawn in braille, driven by the mouse, at 30 frames a second by default. Braille was
+invented so that people could read by touch. We are using it so that you can touch by reading.
 
 ```text
                                                             ●
@@ -209,7 +285,30 @@ touchgrass weather Wellington   # look the sky up once and print it
 | `w` `t` `d` | weather, time of day, wind direction | `m` | sound (editor and browser views) |
 | arrows, `Space` | move and press without a mouse | `q` | leave (progress is saved) |
 
+## Is there any science to this
+
+Annoyingly, a bit.
+
+- **40 seconds of meadow helps.** In a University of Melbourne experiment, 150 students did a dull
+  attention task and took a 40-second break half-way, looking at a city roof that was either bare
+  concrete or covered in a flowering meadow. The meadow group made fewer mistakes afterwards
+  ([Lee et al., 2015](https://doi.org/10.1016/j.jenvp.2015.04.003)). They were shown the meadow.
+  They did not go to it. We feel seen.
+- **Fake nature does lower stress.** A 2024 meta-analysis of ten studies found digital nature
+  (pictures, videos, 360° scenes) reduced stress about as much as the real setting it copied
+  ([Fan & Baharum, 2024](https://pmc.ncbi.nlm.nih.gov/articles/PMC11426060/)). Ten small studies,
+  so hold that loosely.
+- **Real nature still wins on mood.** When the same place was tried in person and as a simulation,
+  good mood went up outdoors and did not in the simulation
+  ([Browning et al., 2020](https://doi.org/10.3389/fpsyg.2020.02200)).
+
+So the honest ranking is: a real meadow, then a fake meadow, then a concrete roof. Touch Grass is
+aiming squarely for second place. It is a 40-second break that happens to live where you already
+are, and it is not a substitute for the walk. Go on the walk as well.
+
 ## How it works
+
+Now the part where a joke gets an architecture diagram.
 
 ### One core, two renderers, five hosts
 
@@ -302,6 +401,12 @@ per-region trust and quests. It never leaves your machine.
 
 ### When Claude hits its limit
 
+<div align="center">
+<img src="docs/images/meme-limit.png" alt="Claude: you have reached your usage limit, it resets in 3 hours. Me, who built an entire meadow for this exact moment: a meadow in the Swiss Alps at dawn, with a marmot" width="52%">
+</div>
+
+The best time to go outside is when your AI has stopped answering. The plugin notices, and says so.
+
 ```mermaid
 flowchart LR
     L["A usage limit<br/>stops Claude"] --> HK["Plugin hook<br/>notes the limit"]
@@ -314,7 +419,7 @@ flowchart LR
 ```
 
 Claude Code lets a plugin's hooks act at a limit but not print, so the nudge shows in the status
-line. One limit pays once.
+line. One limit pays once, so no, you cannot farm XP by getting rate-limited on purpose. We checked.
 
 ### What touches the network
 
@@ -397,6 +502,56 @@ Each shell has its own README: [vscode](shells/vscode/README.md) ·
 [intellij](shells/intellij/README.md) · [herdr](shells/herdr/README.md) ·
 [claude-code](shells/claude-code/README.md).
 
+### The over-engineering report
+
+| | |
+|---|---|
+| Lines of Rust written so that nobody has to stand up | 7,770 |
+| Lines of JavaScript, for the people who wanted it in the editor | 4,223 |
+| Lines of Kotlin, for the people who wanted it in the *other* editor | 2,225 |
+| Automated tests | More than 200 |
+| Operating systems it is tested on | 3 |
+| Places it runs | 5 |
+| Diagrams in this README | 6 |
+| Blades of real grass harmed | 0 |
+| Times the author could have just gone outside | Not tracked, for the author's protection |
+
+## FAQ
+
+**Is this a joke?**<br>
+Yes.
+
+**Is it tested on three operating systems, with a release pipeline and checksums?**<br>
+Also yes. The joke is load-bearing.
+
+**Does this count as touching grass?**<br>
+No. See the warning at the top, and the dictionary.
+
+**Why Rust?**<br>
+The grass needed to be memory safe. Also, one core compiles to a terminal program and to
+WebAssembly, which is how the same meadow turns up in five places.
+
+**Why does the animal run away from me?**<br>
+You moved too fast. This is also why real animals run away from you.
+
+**Why is there a calm meter in a developer tool?**<br>
+Have you met developers.
+
+**Can I lose my streak?**<br>
+Yes. Miss a day and it resets. We agree this is a slightly stressful feature for a relaxation app,
+and we have decided to find that funny.
+
+**Does it phone home?**<br>
+No. It talks to a weather service only if you give it a city. See
+[What touches the network](#what-touches-the-network).
+
+**My manager asked what I am doing.**<br>
+You are running an attention-restoration micro-break, as studied at the University of Melbourne.
+Send them the science section.
+
+**Will you add trees?**<br>
+The project is called Touch Grass.
+
 ## Develop
 
 ```bash
@@ -445,6 +600,7 @@ them to the run without publishing.
 | Herdr | The meadow is the terminal app in a pane; a small mod shows stats and opens it. |
 | Claude Code limit nudge | It offers to open the meadow; a setting can make it open unasked. |
 | First version | Every host in the plan. |
+| Should this exist | No. Shipping anyway. |
 
 ## Roadmap
 
@@ -455,3 +611,4 @@ them to the run without publishing.
 - [x] **M4 The game:** shared state file, tools, XP, friendship, the calm meter and deep breaths, badges, a stamp for each region, five quests a region and three a day, the field guide, and bonus XP for a break taken while Claude is at its limit.
 - [ ] **M5 JetBrains, the Herdr panel and the Claude Code plugin:** the Claude Code plugin (done); the Herdr mod (done); the JetBrains plugin (built and unit-tested; trying it in a running IDE is to do).
 - [ ] **M6 Polish:** the weekly recap (done); sound (done); install scripts and install instructions an agent can follow (done); first tagged release (to do).
+- [ ] **M7 Go outside:** blocked. No owner.
