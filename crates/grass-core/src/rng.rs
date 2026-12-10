@@ -3,7 +3,7 @@
 //! A field built from a seed must be identical on every host and in every test run, so the core
 //! carries its own generator (xorshift64*) instead of depending on the platform's.
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rng(u64);
 
 impl Rng {

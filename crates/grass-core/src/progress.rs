@@ -13,6 +13,9 @@ use crate::region::RegionId;
 const BRUSHES_PER_XP: u32 = 25;
 /// The watering can is a reward, not a starting tool.
 const WATER_LEVEL: u32 = 2;
+const XP_PER_PET: u64 = 2;
+const TRUST_PER_PET: f32 = 0.04;
+const TRUST_PER_FRIGHT: f32 = 0.03;
 
 /// How the resident of a region feels about you.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -31,6 +34,8 @@ pub struct Progress {
     pub brushed: u64,
     pub cut: u64,
     pub watered: u64,
+    /// Strokes given to resident animals.
+    pub pets: u64,
     pub xp: u64,
     /// Brushes not yet converted into experience.
     pub brush_carry: u32,
@@ -41,6 +46,8 @@ pub struct Progress {
     pub trust: BTreeMap<RegionId, f32>,
     pub stamps: BTreeSet<RegionId>,
     pub visited: BTreeSet<RegionId>,
+    /// Where the player was last, so that hosts can reopen there.
+    pub last_region: Option<RegionId>,
 }
 
 impl Default for Progress {
@@ -50,6 +57,7 @@ impl Default for Progress {
             brushed: 0,
             cut: 0,
             watered: 0,
+            pets: 0,
             xp: 0,
             brush_carry: 0,
             streak: 0,
@@ -58,6 +66,7 @@ impl Default for Progress {
             trust: BTreeMap::new(),
             stamps: BTreeSet::new(),
             visited: BTreeSet::new(),
+            last_region: None,
         }
     }
 }
@@ -69,16 +78,24 @@ pub fn xp_for_level(level: u32) -> u64 {
 }
 
 impl Progress {
-    /// Adds what one simulation step produced. Returns the new level if the player just levelled up.
-    pub fn record(&mut self, events: &StepEvents) -> Option<u32> {
+    /// Adds what one simulation step in `region` produced. Returns the new level if the player just
+    /// levelled up.
+    pub fn record(&mut self, region: RegionId, events: &StepEvents) -> Option<u32> {
         let before = self.level();
         self.brushed += u64::from(events.brushed);
         self.cut += u64::from(events.cut);
         self.watered += u64::from(events.watered);
+        self.pets += u64::from(events.pets);
+        if events.pets > 0 || events.startled > 0 {
+            let change = events.pets as f32 * TRUST_PER_PET - events.startled as f32 * TRUST_PER_FRIGHT;
+            self.add_trust(region, change);
+        }
         let brushes = self.brush_carry + events.brushed;
         self.brush_carry = brushes % BRUSHES_PER_XP;
         // A cut or a watered blade is worth a full point; brushing takes a handful.
-        self.xp += u64::from(brushes / BRUSHES_PER_XP) + u64::from(events.cut + events.watered);
+        self.xp += u64::from(brushes / BRUSHES_PER_XP)
+            + u64::from(events.cut + events.watered)
+            + u64::from(events.pets) * XP_PER_PET;
         let after = self.level();
         (after > before).then_some(after)
     }
@@ -119,6 +136,7 @@ impl Progress {
 
     /// Marks a region as seen. Returns true the first time.
     pub fn visit(&mut self, region: RegionId) -> bool {
+        self.last_region = Some(region);
         self.visited.insert(region)
     }
 
@@ -169,12 +187,12 @@ mod tests {
     fn brushing_earns_experience_without_losing_the_remainder() {
         let mut progress = Progress::default();
         for _ in 0..10 {
-            progress.record(&brushed(10));
+            progress.record(RegionId::Cape, &brushed(10));
         }
         assert_eq!((progress.brushed, progress.xp, progress.brush_carry), (100, 4, 0));
-        progress.record(&brushed(24));
+        progress.record(RegionId::Cape, &brushed(24));
         assert_eq!((progress.xp, progress.brush_carry), (4, 24));
-        progress.record(&brushed(1));
+        progress.record(RegionId::Cape, &brushed(1));
         assert_eq!((progress.xp, progress.brush_carry), (5, 0));
     }
 
@@ -182,12 +200,32 @@ mod tests {
     fn levelling_up_is_reported_once_and_unlocks_water() {
         let mut progress = Progress::default();
         assert!(!progress.water_unlocked());
-        assert_eq!(progress.record(&brushed(59 * 25)), None);
+        assert_eq!(progress.record(RegionId::Cape, &brushed(59 * 25)), None);
         assert_eq!(progress.level_progress(), (59, 60));
-        assert_eq!(progress.record(&brushed(25)), Some(2));
-        assert_eq!(progress.record(&brushed(25)), None);
+        assert_eq!(progress.record(RegionId::Cape, &brushed(25)), Some(2));
+        assert_eq!(progress.record(RegionId::Cape, &brushed(25)), None);
         assert!(progress.water_unlocked());
         assert_eq!(progress.level_progress(), (1, 120));
+    }
+
+    #[test]
+    fn stroking_builds_trust_and_frights_cost_it() {
+        let mut progress = Progress::default();
+        let region = RegionId::Cotswolds;
+        let strokes = StepEvents {
+            pets: 7,
+            ..StepEvents::default()
+        };
+        progress.record(region, &strokes);
+        assert_eq!((progress.pets, progress.xp), (7, 14));
+        assert_eq!(progress.trust(region), Trust::Curious);
+        let frights = StepEvents {
+            startled: 2,
+            ..StepEvents::default()
+        };
+        progress.record(region, &frights);
+        assert_eq!(progress.trust(region), Trust::Wary);
+        assert_eq!(progress.trust(RegionId::Cape), Trust::Wary, "trust is per region");
     }
 
     #[test]
@@ -219,6 +257,7 @@ mod tests {
     fn stamps_and_visits_are_first_time_only() {
         let mut progress = Progress::default();
         assert!(progress.visit(RegionId::Cape));
+        assert_eq!(progress.last_region, Some(RegionId::Cape));
         assert!(!progress.visit(RegionId::Cape));
         assert!(progress.award_stamp(RegionId::Cape));
         assert!(!progress.award_stamp(RegionId::Cape));
@@ -227,7 +266,7 @@ mod tests {
     #[test]
     fn it_survives_a_round_trip_through_json() {
         let mut progress = Progress::default();
-        progress.record(&brushed(1234));
+        progress.record(RegionId::Cape, &brushed(1234));
         progress.check_in(20_000);
         progress.add_trust(RegionId::Highveld, 0.4);
         progress.award_stamp(RegionId::Iceland);

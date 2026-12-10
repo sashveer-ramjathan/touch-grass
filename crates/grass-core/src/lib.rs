@@ -7,12 +7,14 @@ pub mod blade;
 pub mod field;
 pub mod progress;
 pub mod region;
+pub mod resident;
 pub mod rng;
 
 pub use blade::Blade;
 pub use field::{Field, Pointer, StepEvents, Tool, Weather, Wind};
 pub use progress::{Progress, Trust};
 pub use region::{REGIONS, Region, RegionId, Startle};
+pub use resident::{Mood, Resident};
 
 /// The crate version, shown by every host's "doctor" output.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

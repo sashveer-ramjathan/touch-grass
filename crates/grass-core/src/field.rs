@@ -4,6 +4,7 @@ use std::f64::consts::TAU;
 
 use crate::blade::Blade;
 use crate::region::{Region, RegionId};
+use crate::resident::Resident;
 use crate::rng::Rng;
 
 /// The simulation advances in fixed steps, so it behaves the same at 30, 60 or 144 frames a second.
@@ -112,6 +113,10 @@ pub struct StepEvents {
     pub brushed: u32,
     pub cut: u32,
     pub watered: u32,
+    /// Completed strokes of the resident animal.
+    pub pets: u32,
+    /// Times the resident was frightened.
+    pub startled: u32,
     /// Fixed ticks simulated.
     pub ticks: u32,
 }
@@ -122,6 +127,7 @@ pub struct Field {
     width: f32,
     height: f32,
     blades: Vec<Blade>,
+    resident: Resident,
     wind: Wind,
     weather: Weather,
     tick: u64,
@@ -131,14 +137,26 @@ pub struct Field {
 impl Field {
     /// Grows a field for `region`. The same seed always grows the same field.
     pub fn new(region: RegionId, width: f32, height: f32, seed: u64) -> Self {
+        Self::with_detail(region, width, height, seed, 1.0)
+    }
+
+    /// Like [`Field::new`], with `detail` times as many blades. A terminal draws far fewer dots than a
+    /// canvas, so it asks for less.
+    pub fn with_detail(region: RegionId, width: f32, height: f32, seed: u64, detail: f32) -> Self {
         let region = region.region();
         let (width, height) = (width.max(1.0), height.max(1.0));
-        let blades = grow(region, width, height, &mut Rng::new(seed));
+        let detail = if detail.is_finite() {
+            detail.clamp(0.05, 4.0)
+        } else {
+            1.0
+        };
+        let blades = grow(region, width, height, detail, &mut Rng::new(seed));
         let mut field = Self {
             region,
             width,
             height,
             blades,
+            resident: Resident::new(region, width, height, seed),
             wind: Wind {
                 strength: 0.0,
                 dir: 1.0,
@@ -166,6 +184,11 @@ impl Field {
     /// Every blade, ordered from the horizon to the viewer: draw them in this order.
     pub fn blades(&self) -> &[Blade] {
         &self.blades
+    }
+
+    /// The animal that lives here.
+    pub fn resident(&self) -> &Resident {
+        &self.resident
     }
 
     pub fn wind(&self) -> Wind {
@@ -234,6 +257,7 @@ impl Field {
                 + blade.flat * blade.flat_dir * 1.3;
             blade.integrate(target, stiffness);
         }
+        self.resident.step(pointer, events);
     }
 }
 
@@ -318,13 +342,13 @@ fn touch(blade: &mut Blade, pointer: &Pointer, now: u64, events: &mut StepEvents
     }
 }
 
-fn grow(region: &Region, width: f32, height: f32, rng: &mut Rng) -> Vec<Blade> {
+fn grow(region: &Region, width: f32, height: f32, detail: f32, rng: &mut Rng) -> Vec<Blade> {
     let horizon = height * region.horizon;
     let mut blades = Vec::new();
     for row in 0..ROWS {
         let depth = f32::from(row) / f32::from(ROWS - 1);
         let ground = horizon + (height - horizon) * (0.07 + 0.86 * depth.powf(1.2));
-        let step = (2.6 + 3.2 * depth) / region.density;
+        let step = (2.6 + 3.2 * depth) / (region.density * detail);
         let mut x = rng.range(0.0, step);
         while x < width {
             let tall = (14.0 + 60.0 * depth) * region.tall * rng.range(0.7, 1.3);
@@ -397,6 +421,20 @@ mod tests {
             let count = Field::new(region, 1000.0, 380.0, 1).blades().len();
             assert!((800..8000).contains(&count), "{region:?}: {count}");
         }
+    }
+
+    #[test]
+    fn detail_scales_the_number_of_blades() {
+        let count = |detail: f32| {
+            Field::with_detail(RegionId::Cape, 1000.0, 380.0, 1, detail)
+                .blades()
+                .len()
+        };
+        let full = count(1.0) as f32;
+        assert!((count(0.3) as f32 / full - 0.3).abs() < 0.05);
+        assert!((count(2.0) as f32 / full - 2.0).abs() < 0.2);
+        assert_eq!(count(f32::NAN), count(1.0));
+        assert!(count(0.0) > 0 && count(1e9) < count(1.0) * 5);
     }
 
     #[test]

@@ -3,7 +3,7 @@
 //! The page owns the canvas and the GPU; this crate owns the simulation. Each frame the page calls
 //! [`Meadow::step`] and then [`Meadow::blades`], which returns every blade as [`STRIDE`] numbers.
 
-use grass_core::{Blade, Field, Pointer, RegionId, Tool, Weather};
+use grass_core::{Blade, Field, Mood, Pointer, RegionId, Tool, Weather};
 use wasm_bindgen::prelude::*;
 
 /// Numbers per blade in [`Meadow::blades`]:
@@ -81,6 +81,23 @@ impl Meadow {
     /// Every blade, far to near, as a `Float32Array` of [`STRIDE`] numbers each.
     pub fn blades(&self) -> Vec<f32> {
         pack(self.field.blades())
+    }
+
+    /// The resident animal as five numbers: x and y of its feet, facing (1 right, -1 left), how far
+    /// its walk has bounced it off the ground, and its mood (0 idle, 1 wandering, 2 curious,
+    /// 3 being stroked, 4 startled, 5 curled up, 6 hiding).
+    pub fn resident(&self) -> Vec<f32> {
+        let resident = self.field.resident();
+        let mood = match resident.mood {
+            Mood::Idle => 0.0,
+            Mood::Wander => 1.0,
+            Mood::Curious => 2.0,
+            Mood::Petted => 3.0,
+            Mood::Startled => 4.0,
+            Mood::Curled => 5.0,
+            Mood::Hidden => 6.0,
+        };
+        vec![resident.x, resident.y, resident.facing, resident.hop, mood]
     }
 }
 
@@ -162,6 +179,16 @@ mod tests {
         assert!(meadow.step(1.0 / 60.0) > 0);
         meadow.clear_pointer();
         assert_eq!(meadow.step(1.0 / 60.0), 0);
+    }
+
+    #[test]
+    fn the_resident_is_reported_and_reacts() {
+        let mut meadow = Meadow::grow("highveld", 800.0, 300.0, 1).unwrap();
+        let at = meadow.resident();
+        assert_eq!((at.len(), at[4]), (5, 0.0));
+        meadow.set_pointer(at[0] + 20.0, at[1] - 10.0, 3000.0, 0.0, false, "hand");
+        meadow.step(1.0 / 60.0);
+        assert_eq!(meadow.resident()[4], 6.0, "a startled meerkat hides");
     }
 
     #[test]
