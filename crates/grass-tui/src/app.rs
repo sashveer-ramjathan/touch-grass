@@ -7,6 +7,7 @@ use grass_core::{Calm, Field, Pointer, Progress, REGIONS, RegionId, Scene, Tool,
 
 use crate::canvas::{Look, Rgb, TimeOfDay, paint};
 use crate::guide;
+use crate::weather::Sky;
 
 /// Field units per terminal cell. A cell is about twice as tall as it is wide.
 const CELL_W: f32 = 8.0;
@@ -77,6 +78,12 @@ pub struct App {
     /// The field guide is showing in place of the meadow.
     guide: bool,
     scroll: usize,
+    /// The last report of the real sky, if the player asked for live weather.
+    sky: Option<Sky>,
+    /// The meadow copies the real sky. Choosing the weather, the light or the wind by hand stops it.
+    follow: bool,
+    /// The player has been told that the real sky could not be had.
+    sky_failed: bool,
     seed: u64,
 }
 
@@ -113,6 +120,9 @@ impl App {
             break_secs: 0.0,
             guide: false,
             scroll: 0,
+            sky: None,
+            follow: false,
+            sky_failed: false,
             seed,
         };
         app.regrow();
@@ -125,6 +135,48 @@ impl App {
 
     pub fn progress_mut(&mut self) -> &mut Progress {
         &mut self.progress
+    }
+
+    /// Says whether the meadow should copy the real sky when reports of it arrive.
+    pub fn follow_sky(&mut self, follow: bool) {
+        self.follow = follow;
+    }
+
+    /// Takes a report of the real sky, or the reason there is none.
+    pub fn sky(&mut self, report: Result<Sky, String>) {
+        match report {
+            Ok(sky) => {
+                let news = self
+                    .sky
+                    .as_ref()
+                    .is_none_or(|before| before.weather != sky.weather);
+                self.sky = Some(sky);
+                self.sky_failed = false;
+                if self.follow {
+                    self.copy_sky(news);
+                }
+            }
+            // Said once, not every minute the network stays down.
+            Err(problem) if !self.sky_failed => {
+                self.sky_failed = true;
+                self.say(format!("Live weather: {problem}"));
+            }
+            Err(_) => {}
+        }
+    }
+
+    /// Sets the weather, the wind and the light to the last report of the real sky.
+    fn copy_sky(&mut self, say: bool) {
+        let Some(sky) = &self.sky else { return };
+        self.weather = sky.weather;
+        self.wind_dir = sky.wind_dir;
+        self.look.time = sky.time;
+        self.field.set_weather(self.weather);
+        self.field.set_wind_dir(self.wind_dir);
+        if say {
+            let words = sky.describe();
+            self.say(words);
+        }
     }
 
     /// Tells the meadow that a Claude limit is running (it was reached at this time, in seconds
@@ -214,13 +266,26 @@ impl App {
             }
             Key::Char('r') => self.travel(1),
             Key::Char('R') => self.travel(REGIONS.len() - 1),
+            Key::Char('l' | 'L') => {
+                if self.sky.is_some() {
+                    self.follow = true;
+                    self.copy_sky(true);
+                } else {
+                    self.say("For the real weather, start with --city NAME");
+                }
+            }
             Key::Char('w' | 'W') => {
+                self.follow = false;
                 let at = Weather::ALL.iter().position(|w| *w == self.weather).unwrap_or(0);
                 self.weather = Weather::ALL[(at + 1) % Weather::ALL.len()];
                 self.field.set_weather(self.weather);
             }
-            Key::Char('t' | 'T') => self.look.time = self.look.time.next(),
+            Key::Char('t' | 'T') => {
+                self.follow = false;
+                self.look.time = self.look.time.next();
+            }
             Key::Char('d' | 'D') => {
+                self.follow = false;
                 self.wind_dir = -self.wind_dir;
                 self.field.set_wind_dir(self.wind_dir);
             }
@@ -246,7 +311,12 @@ impl App {
         self.hand = None;
         self.regrow();
         let region = self.region.region();
-        self.say(format!("{} · a {} lives here", region.coord, region.resident));
+        self.say(format!(
+            "{} · {} {} lives here",
+            region.coord,
+            article(region.resident),
+            region.resident
+        ));
     }
 
     fn keyboard_hand(&mut self) -> &mut Hand {
@@ -457,10 +527,15 @@ impl App {
         };
         let trust = self.progress.trust(self.region).slug();
         let calm = (self.calm.level() * 100.0).round() as u32;
+        let weather = if self.follow && self.sky.is_some() {
+            format!("live {}", self.weather.slug())
+        } else {
+            self.weather.slug().to_owned()
+        };
         let mut status = format!(
             " {} · {} · {}  |  {tool}  |  {} brushed  |  calm {calm}%  |  Lv {} {bar}  |  streak {}d  |  {}: {}, {trust}",
             region.label,
-            self.weather.slug(),
+            weather,
             self.look.time.slug(),
             thousands(self.progress.brushed),
             self.progress.level(),
@@ -478,6 +553,15 @@ impl App {
 /// The meadow's size for a terminal of `size`, leaving room for the status lines.
 fn meadow_size((cols, rows): (usize, usize)) -> (usize, usize) {
     (cols.clamp(20, 400), rows.saturating_sub(HUD_ROWS).clamp(6, 200))
+}
+
+/// "a" or "an", whichever the word takes: a fox, an arctic fox.
+pub fn article(word: &str) -> &'static str {
+    if word.starts_with(['a', 'e', 'i', 'o', 'u']) {
+        "an"
+    } else {
+        "a"
+    }
 }
 
 fn hud_line(out: &mut String, row: usize, cols: usize, text: &str, fg: Rgb, bg: Rgb) {
@@ -598,6 +682,70 @@ mod tests {
         run(&mut app, HOLD_SECS + 0.1);
         app.say("remark");
         assert!(app.status().ends_with("remark"));
+    }
+
+    fn snow_at_dusk() -> Sky {
+        Sky {
+            place: "Reykjavik, Iceland".to_owned(),
+            temp_c: -2.6,
+            weather: Weather::Snow,
+            wind_dir: -1.0,
+            time: TimeOfDay::Dusk,
+        }
+    }
+
+    #[test]
+    fn the_meadow_copies_the_real_sky_until_the_player_chooses_otherwise() {
+        let mut app = app();
+        // Not asked to follow: a report is kept but changes nothing.
+        app.sky(Ok(snow_at_dusk()));
+        assert_eq!((app.weather, app.look.time), (Weather::Clear, TimeOfDay::Day));
+        assert!(!app.status().contains("live"));
+
+        app.key(Key::Char('l'));
+        assert_eq!(
+            (app.weather, app.look.time, app.wind_dir),
+            (Weather::Snow, TimeOfDay::Dusk, -1.0)
+        );
+        assert_eq!(app.field.weather(), Weather::Snow);
+        assert!(app.status().contains("live snow · dusk"), "{}", app.status());
+        assert!(
+            app.status().ends_with("Reykjavik, Iceland: -3°C, snow"),
+            "{}",
+            app.status()
+        );
+
+        // Choosing the weather by hand stops the copying, and later reports do not undo the choice.
+        app.key(Key::Char('w'));
+        assert_eq!(app.weather, Weather::Clear);
+        app.sky(Ok(snow_at_dusk()));
+        assert_eq!(app.weather, Weather::Clear);
+        assert!(!app.status().contains("live"));
+    }
+
+    #[test]
+    fn a_sky_that_cannot_be_had_is_mentioned_once() {
+        let mut app = app();
+        app.follow_sky(true);
+        app.key(Key::Char('l'));
+        assert!(app.status().contains("start with --city"), "{}", app.status());
+        app.sky(Err("the weather service could not be reached".to_owned()));
+        assert!(
+            app.status()
+                .ends_with("Live weather: the weather service could not be reached")
+        );
+        run(&mut app, NOTE_SECS + 0.2);
+        app.sky(Err("the weather service could not be reached".to_owned()));
+        assert!(
+            !app.status().contains("Live weather"),
+            "said twice: {}",
+            app.status()
+        );
+        // When it comes back, the meadow follows it.
+        app.sky(Ok(snow_at_dusk()));
+        assert_eq!(app.weather, Weather::Snow);
+        assert_eq!(article("arctic fox"), "an");
+        assert_eq!(article("fox"), "a");
     }
 
     #[test]

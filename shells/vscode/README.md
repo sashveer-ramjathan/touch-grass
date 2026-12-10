@@ -38,8 +38,9 @@ on macOS, `~/.local/state/touch-grass/state.json` on Linux. `TOUCHGRASS_STATE` o
 
 The meadow draws only while it is visible. It makes no network requests unless you choose **Live
 weather**: then what you type in the city box goes to [Open-Meteo](https://open-meteo.com) to suggest
-places, and the place you pick is looked up every quarter of an hour while the meadow is in view. Weather data by
-Open-Meteo.com.
+places, and the place you pick is looked up every quarter of an hour while the meadow is in view.
+**Find me**, next to the city box, fills the city in from your public IP address: it makes one
+request to [GeoJS](https://www.geojs.io), only when you press it. Weather data by Open-Meteo.com.
 
 ## Build
 

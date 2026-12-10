@@ -7,7 +7,7 @@ import { SPRITE, drawCritter } from './critter.js';
 import { GlRenderer } from './gl.js';
 import * as host from './host.js';
 import { TIMES, WEATHERS, palette, timeNow } from './look.js';
-import { REFRESH_MS, fetchSky, findPlaces, minutesNow, sunIsUp } from './sky.js';
+import { REFRESH_MS, fetchSky, findPlaces, locate, minutesNow, sunIsUp } from './sky.js';
 import { SoftRenderer } from './soft.js';
 import { buildUi } from './ui.js';
 import { Air } from './weather.js';
@@ -117,6 +117,17 @@ export async function start(root) {
       else ui.say(describe(sky));
     },
     places: (text) => findPlaces(text),
+    async locate() {
+      ui.setLocating(true);
+      try {
+        const place = await locate();
+        on.city(place.name, place);
+      } catch (problem) {
+        ui.say(`Could not find your city: ${problem instanceof Error ? problem.message : 'something went wrong'}`);
+      } finally {
+        ui.setLocating(false);
+      }
+    },
     city(name, place = null) {
       view.city = name.trim().slice(0, 80);
       view.place = view.city ? place : null;

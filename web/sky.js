@@ -3,6 +3,9 @@
 // or key): one to find places matching what was typed, one for the conditions at the place chosen.
 // Nothing is sent but the typed text and then the place's coordinates. What the conditions mean for
 // the meadow is the core's decision.
+//
+// Only when the player presses "Find me" is one request made to GeoJS (geojs.io), which answers
+// with the city their public IP address suggests.
 
 /**
  * @typedef {object} Place  Somewhere the weather service knows.
@@ -30,6 +33,7 @@
 
 const FIND = 'https://geocoding-api.open-meteo.com/v1/search';
 const CONDITIONS = 'https://api.open-meteo.com/v1/forecast';
+const LOCATE = 'https://get.geojs.io/v1/ip/geo.json';
 const TIMEOUT_MS = 8000;
 /** Conditions are reported every 15 minutes, so there is no point asking more often. */
 export const REFRESH_MS = 15 * 60 * 1000;
@@ -40,17 +44,20 @@ function minutes(stamp) {
   return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
 }
 
-/** @param {string} url @param {Record<string, string | number>} query @param {typeof fetch} fetcher */
-async function ask(url, query, fetcher) {
+/**
+ * @param {string} url @param {Record<string, string | number>} query @param {typeof fetch} fetcher
+ * @param {string} [service]  What to call the service when it fails.
+ */
+async function ask(url, query, fetcher, service = 'weather') {
   const address = new URL(url);
   for (const [key, value] of Object.entries(query)) address.searchParams.set(key, String(value));
   let response;
   try {
     response = await fetcher(address, { signal: AbortSignal.timeout(TIMEOUT_MS), credentials: 'omit', referrerPolicy: 'no-referrer' });
   } catch {
-    throw new Error('the weather service could not be reached');
+    throw new Error(`the ${service} service could not be reached`);
   }
-  if (!response.ok) throw new Error(`the weather service answered ${response.status}`);
+  if (!response.ok) throw new Error(`the ${service} service answered ${response.status}`);
   return /** @type {Promise<any>} */ (response.json());
 }
 
@@ -77,6 +84,25 @@ export async function findPlaces(text, count = 6, fetcher = fetch) {
       latitude: found.latitude,
       longitude: found.longitude,
     }));
+}
+
+/**
+ * Guesses where the player is from their public IP address. Called only when they ask. Throws an
+ * Error fit to show them.
+ * @param {typeof fetch} [fetcher]
+ * @returns {Promise<Place>}
+ */
+export async function locate(fetcher = fetch) {
+  const answer = await ask(LOCATE, {}, fetcher, 'location');
+  // GeoJS sends the coordinates as text.
+  const number = (/** @type {unknown} */ raw) => (typeof raw === 'number' || (typeof raw === 'string' && raw.trim()) ? Number(raw) : NaN);
+  const latitude = number(answer?.latitude);
+  const longitude = number(answer?.longitude);
+  const name = typeof answer?.city === 'string' ? answer.city.trim().slice(0, 80) : '';
+  if (!name || !(Math.abs(latitude) <= 90) || !(Math.abs(longitude) <= 180)) {
+    throw new Error('your city could not be worked out, so type it instead');
+  }
+  return { name, label: joined([name, answer.region, answer.country]), short: joined([name, answer.country]), latitude, longitude };
 }
 
 /**

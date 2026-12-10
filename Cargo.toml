@@ -13,6 +13,8 @@ grass-core = { path = "crates/grass-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 crossterm = "0.29"
+# Only for live weather in the terminal app: no cookies, compression or JSON, just HTTPS.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
 wasm-bindgen = "0.2"
 
 [workspace.lints.rust]

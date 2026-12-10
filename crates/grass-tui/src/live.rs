@@ -1,6 +1,7 @@
 //! The terminal itself: raw mode, the mouse, and the frame loop.
 
 use std::io::{self, Write};
+use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use crossterm::event::{
@@ -11,6 +12,7 @@ use crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::{cursor, execute};
 
 use crate::app::{App, Key, Mouse};
+use crate::weather::Sky;
 
 /// Puts the terminal back the way it was, however the program leaves.
 struct Screen;
@@ -75,8 +77,14 @@ fn key(event: KeyEvent) -> Option<Key> {
 const HOUSEKEEPING: Duration = Duration::from_secs(30);
 
 /// Runs the meadow until the player leaves. `fps` is the frame rate to aim for. `housekeeping`
-/// is called every half minute, to save.
-pub fn run(app: &mut App, fps: u32, housekeeping: &mut dyn FnMut(&mut App)) -> io::Result<()> {
+/// is called every half minute, to save. `skies` brings reports of the real weather, if the player
+/// asked for it.
+pub fn run(
+    app: &mut App,
+    fps: u32,
+    housekeeping: &mut dyn FnMut(&mut App),
+    skies: Option<&Receiver<Result<Sky, String>>>,
+) -> io::Result<()> {
     // The release build aborts on panic, which skips destructors, so restore the terminal first.
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -117,6 +125,9 @@ pub fn run(app: &mut App, fps: u32, housekeeping: &mut dyn FnMut(&mut App)) -> i
                 Event::Resize(..) => app.resize(size()),
                 _ => {}
             }
+        }
+        while let Some(report) = skies.and_then(|skies| skies.try_recv().ok()) {
+            app.sky(report);
         }
         let now = Instant::now();
         app.tick(now.duration_since(last).as_secs_f32());

@@ -14,6 +14,7 @@ import { TIMES, WEATHERS } from './look.js';
  * @property {(slug: string) => void} tool
  * @property {() => void} wind               Turn the wind around.
  * @property {() => void} guide              Open or close the field guide.
+ * @property {() => void} locate             Guess the city from the player's IP address.
  * @property {(name: string, place?: import('./sky.js').Place | null) => void} city
  *   The city whose real weather "live" shows, with the place picked from the suggestions if one was.
  * @property {(text: string) => Promise<import('./sky.js').Place[]>} places  Suggestions for a typed city.
@@ -232,7 +233,11 @@ export function buildUi(root, regions, on) {
   const cityBox = el('span', 'tg-city-box');
   cityBox.hidden = true;
   const places = suggest(city, on);
-  cityBox.append(city, places);
+  const locate = el('button', 'tg-tool', 'Find me');
+  locate.type = 'button';
+  locate.title = 'Guess your city from your IP address. This asks geojs.io once, only when you press it';
+  locate.addEventListener('click', on.locate);
+  cityBox.append(city, places, locate);
   const time = picker(
     'Time of day',
     [/** @type {const} */ (['auto', 'Time: now']), ...TIMES.map((t) => /** @type {const} */ ([t, title(t)]))],
@@ -351,6 +356,11 @@ export function buildUi(root, regions, on) {
       calm.setAttribute('aria-valuenow', String(full));
       const breaths = s.breaths === 1 ? '1 deep breath' : `${s.breaths} deep breaths`;
       calm.title = calmLabel.title = `Move slowly through the grass to fill it. ${breaths} so far`;
+    },
+    /** Shows that the city is being looked up, so the button is not pressed twice. @param {boolean} busy */
+    setLocating(busy) {
+      locate.disabled = busy;
+      locate.textContent = busy ? 'Finding…' : 'Find me';
     },
     /** @param {string} text  Empty hides the readout. */
     setPerf(text) {

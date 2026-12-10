@@ -130,6 +130,7 @@ body {
 .tg-city-box {
   position: relative;
   display: inline-flex;
+  gap: 4px;
 }
 .tg-city-box[hidden] { display: none; }
 /* The bar sits at the bottom of the view, so the suggestions open upwards. */

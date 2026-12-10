@@ -29,6 +29,7 @@ cargo run --release -p grass-tui                  # open the meadow where you we
 cargo run --release -p grass-tui -- mara storm    # pick a region and weather
 cargo run --release -p grass-tui -- --fps 60      # frame rate, 5 to 240 (default 30)
 cargo run --release -p grass-tui -- --ascii       # for fonts without braille
+cargo run --release -p grass-tui -- --city Reykjavik   # the real weather, wind and light there
 ```
 
 Move the mouse to brush the grass. Hold the button to press it flat, or to cut or water it with the
@@ -40,11 +41,20 @@ learns to trust you; move too fast and it reacts the way its species does.
 | `1` `2` `3` | Hand, shears, watering can (the can unlocks at level 2) |
 | `r` / `R` | Next / previous region |
 | `w` `t` `d` | Change the weather, the time of day, the wind direction |
+| `l` | Go back to the live weather, after changing any of those by hand |
+| `g` | The field guide: quests, stamps, regions and badges |
 | arrows, space | Move and press the hand without a mouse |
 | `q` | Leave (progress is saved) |
 
 `touchgrass stats` shows your progress and where it is saved; `TOUCHGRASS_STATE` moves the file.
 `touchgrass preview [region] [weather] [--braille]` prints one frame as plain text.
+
+`--city NAME` (or `TOUCHGRASS_CITY`) makes the meadow copy the real weather, wind direction and time
+of day over that city, refreshed every quarter of an hour; `--locate` does the same for the city
+your public IP address suggests. `touchgrass weather CITY` looks the sky up once and prints it, to
+check that it can be had. The city name goes to [Open-Meteo](https://open-meteo.com) (no account or
+key); `--locate` makes one request to [GeoJS](https://www.geojs.io), which sees your IP address as
+any site you visit does. Without those options the terminal app makes no network requests.
 
 ## The meadow in VS Code
 
@@ -66,7 +76,8 @@ Choose **Live weather** in the weather picker and start typing a city: matching 
 as you type. The meadow then shows the real weather, wind direction and time of day there, refreshed
 every quarter of an hour. What you type in the city box goes to [Open-Meteo](https://open-meteo.com)
 (no account or key) and nothing else does; until you choose live weather the meadow makes no network
-requests. Weather data by Open-Meteo.com. Every CI run on `main`
+requests. **Find me**, next to the city box, fills the city in from your public IP address: it asks
+[GeoJS](https://www.geojs.io) once, only when you press it. Weather data by Open-Meteo.com. Every CI run on `main`
 attaches the built `touch-grass.vsix`. See [shells/vscode](shells/vscode/README.md).
 
 To try the page in a browser, serve `web/` with any static file server and open `index.html`
@@ -132,7 +143,7 @@ may refuse to run them.
 - [x] **M0 Repository and pipelines:** private repo, workspace, CI on Linux, Windows and macOS, release pipeline.
 - [ ] **M1 Grass in the terminal:** live `touchgrass` with brushing, cutting, regrowth, wind, weather and one animal (done); checking mouse-motion reporting inside Herdr, VS Code and JetBrains terminals (to do).
 - [ ] **M2 Grass in VS Code:** GPU renderer on the WebAssembly core, software fallback, the extension with settings, shared progress and a status bar item and an integration test that opens it inside a real VS Code.
-- [ ] **M3 The world:** twelve regions and their animals' behaviour, live weather for a typed city in the VS Code view (done); live weather in the terminal app, and the opt-in lookup of your city from your IP address (to do).
+- [x] **M3 The world:** twelve regions and their animals' behaviour, live weather for a city in the VS Code view and the terminal app, and the opt-in lookup of your city from your IP address.
 - [x] **M4 The game:** shared state file (hosts open at once fold each other's progress in), tools, XP, friendship, the calm meter and deep breaths, badges, a stamp for each region earned by what that place is known for, five quests a region and three a day, the field guide in the VS Code view and the terminal app (`G`), and bonus XP for a break taken while Claude is at its limit.
 - [ ] **M5 IntelliJ, the Herdr panel and the Claude Code plugin:** the Claude Code plugin with `/touch-grass:open`, the limit nudge and the status line segment (done); IntelliJ and the Herdr panel (to do).
 - [ ] **M6 Polish:** sound, install script, weekly recap, first tagged release.

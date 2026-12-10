@@ -6,6 +6,7 @@ mod canvas;
 mod guide;
 mod live;
 mod store;
+mod weather;
 
 use std::io::IsTerminal;
 use std::process::ExitCode;
@@ -19,19 +20,24 @@ Usage:
   touchgrass [play] [region] [weather] [options]     open the meadow (the default in a terminal)
   touchgrass preview [region] [weather] [--braille]  print one frame as plain text
   touchgrass stats                                   show your progress and where it is saved
+  touchgrass weather CITY | --locate                 look up the real sky once and print it
   touchgrass regions                                 list the places you can visit
   touchgrass version                                 print the version
   touchgrass help                                    show this help
 
 Options for play:
-  --fps N    frames a second to aim for, 5 to 240 (default 30)
-  --ascii    plain characters, for terminals or fonts without braille
+  --fps N        frames a second to aim for, 5 to 240 (default 30)
+  --ascii        plain characters, for terminals or fonts without braille
+  --city NAME    show the real weather, wind and light over a city (or set TOUCHGRASS_CITY)
+  --locate       the same, for the city your public IP address suggests
 
 Weather: clear, breeze, rain, storm, snow.
 If 'touchgrass preview --braille' shows boxes instead of fine dots, your font has no braille:
 play with --ascii.
 In the meadow: move the mouse to brush the grass, hold the button to press it flat, cut it or
 water it. Keep your hand still and the animal that lives there may come over.
+Live weather comes from open-meteo.com. --locate asks geojs.io where your IP address is; nothing
+is sent anywhere unless you use --city, TOUCHGRASS_CITY or --locate.
 ";
 
 fn main() -> ExitCode {
@@ -60,6 +66,7 @@ fn main() -> ExitCode {
             print!("{}", stats());
             Ok(())
         }
+        Some("weather") => sky_now(rest).map(|sky| println!("{sky}")),
         Some("preview") => preview(rest).map(|frame| println!("{frame}")),
         Some("play") => play(rest),
         // `touchgrass mara storm` and `touchgrass --ascii` are short for `touchgrass play ...`.
@@ -78,9 +85,12 @@ fn main() -> ExitCode {
 #[derive(Debug, PartialEq)]
 struct PlayOptions {
     region: Option<RegionId>,
-    weather: Weather,
+    /// None when no weather was named: the default, or the real weather if a city was given.
+    weather: Option<Weather>,
     fps: u32,
     ascii: bool,
+    city: Option<String>,
+    locate: bool,
 }
 
 fn region_arg(slug: &str) -> Result<RegionId, String> {
@@ -96,15 +106,26 @@ fn weather_arg(slug: &str) -> Result<Weather, String> {
 fn play_options(args: &[String]) -> Result<PlayOptions, String> {
     let mut options = PlayOptions {
         region: None,
-        weather: Weather::Breeze,
+        weather: None,
         fps: 30,
         ascii: false,
+        city: None,
+        locate: false,
     };
     let mut places = 0;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--ascii" => options.ascii = true,
+            "--locate" => options.locate = true,
+            "--city" => {
+                let name = args
+                    .next()
+                    .map(|name| name.trim())
+                    .filter(|name| !name.is_empty() && !name.starts_with("--"))
+                    .ok_or("--city needs a name, for example --city Reykjavik")?;
+                options.city = Some(name.chars().take(80).collect());
+            }
             "--fps" => {
                 let value = args.next().ok_or("--fps needs a number, for example --fps 60")?;
                 options.fps = match value.parse() {
@@ -116,7 +137,7 @@ fn play_options(args: &[String]) -> Result<PlayOptions, String> {
             slug => {
                 match places {
                     0 => options.region = Some(region_arg(slug)?),
-                    1 => options.weather = weather_arg(slug)?,
+                    1 => options.weather = Some(weather_arg(slug)?),
                     _ => return Err(format!("unexpected '{slug}'")),
                 }
                 places += 1;
@@ -136,7 +157,21 @@ fn play(args: &[String]) -> Result<(), String> {
     progress.check_in(store::today());
     // No region named: go back to where you were last.
     let region = options.region.or(progress.last_region).unwrap_or(REGIONS[0].id);
-    let mut app = app::App::new(progress, region, options.weather, (80, 24), options.ascii);
+    let weather = options.weather.unwrap_or(Weather::Breeze);
+    let mut app = app::App::new(progress, region, weather, (80, 24), options.ascii);
+    // The real sky, if the player said where they are. Weather named on the command line wins.
+    let city = options.city.or_else(|| {
+        std::env::var("TOUCHGRASS_CITY")
+            .ok()
+            .filter(|city| !city.trim().is_empty())
+    });
+    let source = match city {
+        Some(city) => Some(weather::Source::City(city.trim().to_owned())),
+        None if options.locate => Some(weather::Source::Ip),
+        None => None,
+    };
+    let skies = source.map(weather::watch);
+    app.follow_sky(skies.is_some() && options.weather.is_none());
     // Every half minute: save, so that a closed window loses little, and see whether Claude has
     // reached a limit, which makes this a break worth a bonus.
     let mut housekeeping = |app: &mut app::App| {
@@ -147,7 +182,7 @@ fn play(args: &[String]) -> Result<(), String> {
         }
     };
     housekeeping(&mut app);
-    let ran = live::run(&mut app, options.fps, &mut housekeeping);
+    let ran = live::run(&mut app, options.fps, &mut housekeeping, skies.as_ref());
     let saved = match &path {
         Some(path) => store::save_merged(path, app.progress_mut())
             .map_err(|error| format!("{}: {error}", path.display())),
@@ -165,6 +200,30 @@ fn play(args: &[String]) -> Result<(), String> {
     );
     ran.map_err(|error| format!("the terminal stopped responding: {error}"))?;
     saved.map_err(|problem| format!("your progress was not saved: {problem}"))
+}
+
+/// Looks up the real sky once, to check that live weather can be had from this machine.
+fn sky_now(args: &[String]) -> Result<String, String> {
+    let source = match args {
+        [flag] if flag == "--locate" => weather::Source::Ip,
+        [] => {
+            return Err(
+                "name a city, for example 'touchgrass weather Reykjavik', or use --locate".to_owned(),
+            );
+        }
+        words if words.iter().any(|word| word.starts_with("--")) => {
+            return Err(format!("unknown option in '{}'", words.join(" ")));
+        }
+        words => weather::Source::City(words.join(" ")),
+    };
+    let sky = weather::look(&source)?;
+    let wind = if sky.wind_dir < 0.0 { "left" } else { "right" };
+    Ok(format!(
+        "{}\nIn the meadow: {}, {}, wind blowing to the {wind}",
+        sky.describe(),
+        sky.weather.slug(),
+        sky.time.slug()
+    ))
 }
 
 fn stats() -> String {
@@ -262,7 +321,7 @@ fn frame(region: RegionId, weather: Weather, cols: usize, rows: usize, braille: 
     }
     let info = field.region();
     format!(
-        "{}\n{}  ·  {}  ·  {}  ·  a {} lives here",
+        "{}\n{}  ·  {}  ·  {}  ·  {} {} lives here",
         if braille {
             canvas::paint(&field, cols, rows, canvas::Look::default()).to_plain()
         } else {
@@ -271,6 +330,7 @@ fn frame(region: RegionId, weather: Weather, cols: usize, rows: usize, braille: 
         info.label,
         info.coord,
         weather.slug(),
+        app::article(info.resident),
         info.resident
     )
 }
@@ -326,18 +386,29 @@ mod tests {
         let options = play_options(&args(&["--fps", "60", "mara", "--ascii", "storm"])).unwrap();
         let expected = PlayOptions {
             region: Some(RegionId::Mara),
-            weather: Weather::Storm,
+            weather: Some(Weather::Storm),
             fps: 60,
             ascii: true,
+            city: None,
+            locate: false,
         };
         assert_eq!(options, expected);
         let defaults = PlayOptions {
             region: None,
-            weather: Weather::Breeze,
+            weather: None,
             fps: 30,
             ascii: false,
+            city: None,
+            locate: false,
         };
         assert_eq!(play_options(&[]).unwrap(), defaults);
+
+        let args = |words: &[&str]| words.iter().map(|word| (*word).to_owned()).collect::<Vec<_>>();
+        let live = play_options(&args(&["--city", " San Francisco ", "--locate"])).unwrap();
+        assert_eq!((live.city.as_deref(), live.locate), (Some("San Francisco"), true));
+        assert!(play_options(&args(&["--city"])).is_err());
+        assert!(play_options(&args(&["--city", "--ascii"])).is_err());
+        assert!(play_options(&args(&["--city", "  "])).is_err());
     }
 
     #[test]
