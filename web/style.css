@@ -123,11 +123,53 @@ body {
   border-radius: 6px;
   padding: 3px 8px;
   min-height: 24px;
-  width: 120px;
+  width: 150px;
   box-sizing: border-box;
 }
 .tg-city:focus-visible { outline: 2px solid #9fd67a; outline-offset: 1px; }
-.tg-city[hidden] { display: none; }
+.tg-city-box {
+  position: relative;
+  display: inline-flex;
+}
+.tg-city-box[hidden] { display: none; }
+/* The bar sits at the bottom of the view, so the suggestions open upwards. */
+.tg-places {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 4px);
+  z-index: 5;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(340px, 80vw);
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #16201a;
+  border: 1px solid #33463a;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+.tg-places[hidden] { display: none; }
+.tg-option {
+  padding: 4px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tg-option:hover,
+.tg-option[aria-selected='true'] {
+  background: #9fd67a;
+  color: #10200f;
+}
+.tg-option-note,
+.tg-option-note:hover {
+  background: none;
+  color: inherit;
+  opacity: 0.7;
+  cursor: default;
+}
 
 .tg-stats {
   margin-left: auto;

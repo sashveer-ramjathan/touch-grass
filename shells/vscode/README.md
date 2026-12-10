@@ -27,8 +27,8 @@ Progress is kept in the same file the terminal app uses, so both show the same l
 on macOS, `~/.local/state/touch-grass/state.json` on Linux. `TOUCHGRASS_STATE` overrides it.
 
 The meadow draws only while it is visible. It makes no network requests unless you choose **Live
-weather**: then the city's name goes to [Open-Meteo](https://open-meteo.com) to look up the
-conditions there, every quarter of an hour while the meadow is in view. Weather data by
+weather**: then what you type in the city box goes to [Open-Meteo](https://open-meteo.com) to suggest
+places, and the place you pick is looked up every quarter of an hour while the meadow is in view. Weather data by
 Open-Meteo.com.
 
 ## Build

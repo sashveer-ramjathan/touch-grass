@@ -7,7 +7,7 @@ import { SPRITE, drawCritter } from './critter.js';
 import { GlRenderer } from './gl.js';
 import * as host from './host.js';
 import { TIMES, WEATHERS, palette, timeNow } from './look.js';
-import { REFRESH_MS, fetchSky, minutesNow, sunIsUp } from './sky.js';
+import { REFRESH_MS, fetchSky, findPlaces, minutesNow, sunIsUp } from './sky.js';
 import { SoftRenderer } from './soft.js';
 import { buildUi } from './ui.js';
 import { Air } from './weather.js';
@@ -25,6 +25,12 @@ const SAVE_EVERY_MS = 5000;
 /** Today as a day number. Counted in UTC, as the terminal app does, so both agree on the streak. */
 function today() {
   return Math.floor(Date.now() / 86400000);
+}
+
+/** @param {unknown} value @returns {value is import('./sky.js').Place} */
+function isPlace(value) {
+  const place = /** @type {Record<string, unknown> | null} */ (typeof value === 'object' ? value : null);
+  return !!place && typeof place.short === 'string' && Number.isFinite(place.latitude) && Number.isFinite(place.longitude);
 }
 
 /** @param {string} noun */
@@ -64,6 +70,8 @@ export async function start(root) {
     windDir: 1,
     /** The city whose real weather "live" shows. */
     city: typeof saved.city === 'string' && saved.city ? saved.city : settings.city,
+    /** The place picked from the suggestions for that city, if one was. */
+    place: typeof saved.city === 'string' && saved.city && isPlace(saved.place) ? saved.place : null,
   };
   /** @type {import('./sky.js').Sky | undefined} */
   let sky;
@@ -86,8 +94,10 @@ export async function start(root) {
       else if (!sky || sky.city !== view.city) void lookUp();
       else ui.say(describe(sky));
     },
-    city(name) {
+    places: (text) => findPlaces(text),
+    city(name, place = null) {
       view.city = name.trim().slice(0, 80);
+      view.place = view.city ? place : null;
       sky = undefined;
       applyAir();
       if (view.weather === 'live' && view.city) void lookUp();
@@ -218,7 +228,7 @@ export async function start(root) {
     askingSky = true;
     const city = view.city;
     try {
-      const found = await fetchSky(city);
+      const found = await fetchSky(city, view.place);
       if (city !== view.city) return;
       sky = found;
       if (view.weather !== 'live') return;

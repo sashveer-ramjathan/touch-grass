@@ -1,7 +1,17 @@
 // @ts-check
-// The real sky over a city the player typed. Two requests to Open-Meteo (open-meteo.com, no account
-// or key): one to find the city, one for the conditions there now. Nothing is sent but the city's
-// name and then its coordinates. What the conditions mean for the meadow is the core's decision.
+// The real sky over a city the player typed. Requests go to Open-Meteo (open-meteo.com, no account
+// or key): one to find places matching what was typed, one for the conditions at the place chosen.
+// Nothing is sent but the typed text and then the place's coordinates. What the conditions mean for
+// the meadow is the core's decision.
+
+/**
+ * @typedef {object} Place  Somewhere the weather service knows.
+ * @property {string} name      "Cape Town"
+ * @property {string} label     "Cape Town, Western Cape, South Africa": enough to tell namesakes apart.
+ * @property {string} short     "Cape Town, South Africa"
+ * @property {number} latitude
+ * @property {number} longitude
+ */
 
 /**
  * @typedef {object} Sky  Conditions at a real place.
@@ -44,17 +54,42 @@ async function ask(url, query, fetcher) {
   return /** @type {Promise<any>} */ (response.json());
 }
 
+/** @param {unknown[]} parts  Joined with commas, skipping blanks and repeats ("Singapore, Singapore"). */
+const joined = (parts) => [...new Set(parts.filter((part) => typeof part === 'string' && part))].join(', ');
+
 /**
- * Looks up the conditions in `city` now. Throws an Error with a message fit to show the player.
- * @param {string} city
+ * Places whose names start like `text`, best match first. Throws an Error fit to show the player.
+ * @param {string} text
+ * @param {number} [count]
+ * @param {typeof fetch} [fetcher]
+ * @returns {Promise<Place[]>}
+ */
+export async function findPlaces(text, count = 6, fetcher = fetch) {
+  const answer = await ask(FIND, { name: text.trim(), count, language: 'en', format: 'json' }, fetcher);
+  /** @type {any[]} */
+  const results = Array.isArray(answer?.results) ? answer.results : [];
+  return results
+    .filter((found) => typeof found?.name === 'string' && typeof found.latitude === 'number' && typeof found.longitude === 'number')
+    .map((found) => ({
+      name: found.name,
+      label: joined([found.name, found.admin1, found.country]),
+      short: joined([found.name, found.country]),
+      latitude: found.latitude,
+      longitude: found.longitude,
+    }));
+}
+
+/**
+ * Looks up the conditions now in a place the player picked, or in the best match for a city they
+ * typed. Throws an Error with a message fit to show the player.
+ * @param {string} city          What the player sees in the city box.
+ * @param {Place | null} [place] The place they picked from the suggestions, if they did.
  * @param {typeof fetch} [fetcher]
  * @returns {Promise<Sky>}
  */
-export async function fetchSky(city, fetcher = fetch) {
-  const found = (await ask(FIND, { name: city, count: 1, language: 'en', format: 'json' }, fetcher))?.results?.[0];
-  if (!found || typeof found.latitude !== 'number' || typeof found.longitude !== 'number') {
-    throw new Error(`no place called "${city}" was found`);
-  }
+export async function fetchSky(city, place = null, fetcher = fetch) {
+  const found = place ?? (await findPlaces(city, 1, fetcher))[0];
+  if (!found) throw new Error(`no place called "${city}" was found`);
   const report = await ask(
     CONDITIONS,
     {
@@ -70,8 +105,7 @@ export async function fetchSky(city, fetcher = fetch) {
   const current = report?.current ?? {};
   const sky = {
     city,
-    // "Reykjavik, Iceland", but plain "Singapore".
-    place: [...new Set([found.name, found.country].filter((part) => typeof part === 'string' && part))].join(', '),
+    place: found.short,
     tempC: Number(current.temperature_2m),
     code: Number(current.weather_code),
     windKmh: Number(current.wind_speed_10m),

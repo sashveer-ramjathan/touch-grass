@@ -18,6 +18,7 @@
  * @property {string} [time]
  * @property {string} [tool]
  * @property {string} [city]
+ * @property {import('./sky.js').Place | null} [place]
  */
 
 /** @type {{ postMessage(message: unknown): void, getState(): unknown, setState(state: unknown): void } | null} */

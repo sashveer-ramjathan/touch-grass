@@ -61,10 +61,11 @@ one next to the terminal. Settings (`touchGrass.*`) choose 30 or 60
 frames a second or the display's rate, the GPU or software drawing, and the region. If the machine
 cannot keep up, the meadow thins its grass instead of dropping frames.
 
-Choose **Live weather** in the weather picker and type a city, and the meadow shows the real
-weather, wind direction and time of day there, refreshed every quarter of an hour. The city's name
-goes to [Open-Meteo](https://open-meteo.com) (no account or key) and nothing else does; until a city
-is set the meadow makes no network requests. Weather data by Open-Meteo.com. Every CI run on `main`
+Choose **Live weather** in the weather picker and start typing a city: matching places are suggested
+as you type. The meadow then shows the real weather, wind direction and time of day there, refreshed
+every quarter of an hour. What you type in the city box goes to [Open-Meteo](https://open-meteo.com)
+(no account or key) and nothing else does; until you choose live weather the meadow makes no network
+requests. Weather data by Open-Meteo.com. Every CI run on `main`
 attaches the built `touch-grass.vsix`. See [shells/vscode](shells/vscode/README.md).
 
 To try the page in a browser, serve `web/` with any static file server and open `index.html`

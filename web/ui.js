@@ -12,7 +12,9 @@ import { TIMES, WEATHERS } from './look.js';
  * @property {(slug: string) => void} time   A time of day, or 'auto' to follow the clock.
  * @property {(slug: string) => void} tool
  * @property {() => void} wind               Turn the wind around.
- * @property {(name: string) => void} city    The city whose real weather "live" shows.
+ * @property {(name: string, place?: import('./sky.js').Place | null) => void} city
+ *   The city whose real weather "live" shows, with the place picked from the suggestions if one was.
+ * @property {(text: string) => Promise<import('./sky.js').Place[]>} places  Suggestions for a typed city.
  */
 
 const TOOLS = /** @type {const} */ ([
@@ -52,6 +54,125 @@ function picker(label, options, onChange) {
   }
   select.addEventListener('change', () => onChange(select.value));
   return select;
+}
+
+/**
+ * Turns the city box into a combo box: as the player types, matching places are listed above it.
+ * Arrow keys move through the list, Enter or a click picks one, Escape closes it. Enter with nothing
+ * highlighted takes the first match.
+ * @param {HTMLInputElement} city @param {Handlers} on
+ * @returns {HTMLUListElement} The list, to put next to the box.
+ */
+function suggest(city, on) {
+  const list = el('ul', 'tg-places');
+  list.id = 'tg-places';
+  list.setAttribute('role', 'listbox');
+  list.setAttribute('aria-label', 'Matching places');
+  list.hidden = true;
+  city.setAttribute('role', 'combobox');
+  city.setAttribute('aria-autocomplete', 'list');
+  city.setAttribute('aria-controls', list.id);
+  city.setAttribute('aria-expanded', 'false');
+
+  /** @type {import('./sky.js').Place[]} */
+  let found = [];
+  let active = -1;
+  let asked = 0;
+  let timer = 0;
+
+  const close = () => {
+    clearTimeout(timer);
+    asked++;
+    found = [];
+    active = -1;
+    list.hidden = true;
+    list.textContent = '';
+    city.setAttribute('aria-expanded', 'false');
+    city.removeAttribute('aria-activedescendant');
+  };
+  /** @param {number} index */
+  const highlight = (index) => {
+    active = index;
+    [...list.children].forEach((row, at) => row.setAttribute('aria-selected', String(at === index)));
+    if (index >= 0) city.setAttribute('aria-activedescendant', `tg-place-${index}`);
+    else city.removeAttribute('aria-activedescendant');
+  };
+  /** @param {import('./sky.js').Place} place */
+  const pick = (place) => {
+    city.value = place.label;
+    close();
+    on.city(place.label, place);
+  };
+  /** @param {string} note  Shown instead of places: nothing matched, or the service is down. */
+  const show = (note = '') => {
+    list.textContent = '';
+    found.forEach((place, index) => {
+      const row = el('li', 'tg-option', place.label);
+      row.id = `tg-place-${index}`;
+      row.setAttribute('role', 'option');
+      // Keep the cursor in the box: a click must not blur it before it lands.
+      row.addEventListener('pointerdown', (event) => event.preventDefault());
+      row.addEventListener('click', () => pick(place));
+      list.append(row);
+    });
+    if (note) {
+      const row = el('li', 'tg-option tg-option-note', note);
+      row.setAttribute('role', 'option');
+      row.setAttribute('aria-disabled', 'true');
+      list.append(row);
+    }
+    list.hidden = false;
+    city.setAttribute('aria-expanded', 'true');
+    highlight(-1);
+  };
+
+  city.addEventListener('input', () => {
+    clearTimeout(timer);
+    const text = city.value.trim();
+    if (text.length < 2) {
+      close();
+      return;
+    }
+    const mine = ++asked;
+    // Wait for a pause in the typing, so each keystroke is not a request.
+    timer = window.setTimeout(async () => {
+      try {
+        const places = await on.places(text);
+        if (mine !== asked) return;
+        found = places;
+        show(places.length ? '' : 'No places found');
+      } catch (problem) {
+        if (mine !== asked) return;
+        found = [];
+        show(problem instanceof Error ? `Suggestions are not available: ${problem.message}` : 'Suggestions are not available');
+      }
+    }, 250);
+  });
+  city.addEventListener('keydown', (event) => {
+    // Typing a city must not pick tools or change the region.
+    event.stopPropagation();
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (!found.length) return;
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      highlight(active < 0 && step < 0 ? found.length - 1 : (active + step + found.length) % found.length);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const place = found[active] ?? found[0];
+      if (place) {
+        pick(place);
+      } else {
+        // Faster than the suggestions: take the best match for what was typed.
+        close();
+        on.city(city.value);
+      }
+    } else if (event.key === 'Escape' && !list.hidden) {
+      event.preventDefault();
+      close();
+    }
+  });
+  city.addEventListener('blur', close);
+  return list;
 }
 
 /**
@@ -106,10 +227,10 @@ export function buildUi(root, regions, on) {
   city.spellcheck = false;
   city.setAttribute('aria-label', 'City for live weather');
   city.title = 'The city whose real weather the meadow shows. Weather data by Open-Meteo.com';
-  city.hidden = true;
-  city.addEventListener('change', () => on.city(city.value));
-  // Typing a city must not pick tools or change the region.
-  city.addEventListener('keydown', (event) => event.stopPropagation());
+  const cityBox = el('span', 'tg-city-box');
+  cityBox.hidden = true;
+  const places = suggest(city, on);
+  cityBox.append(city, places);
   const time = picker(
     'Time of day',
     [/** @type {const} */ (['auto', 'Time: now']), ...TIMES.map((t) => /** @type {const} */ ([t, title(t)]))],
@@ -131,7 +252,7 @@ export function buildUi(root, regions, on) {
   const friend = el('span', 'tg-friend');
   stats.append(level, meter, streak, friend);
 
-  bar.append(tools, region, weather, city, time, wind, stats);
+  bar.append(tools, region, weather, cityBox, time, wind, stats);
   root.append(stage, bar);
 
   let toastTimer = 0;
@@ -164,12 +285,12 @@ export function buildUi(root, regions, on) {
       time.value = now.time;
       wind.textContent = now.windDir > 0 ? 'Wind →' : '← Wind';
       wind.disabled = now.live;
-      city.hidden = !now.live;
+      cityBox.hidden = !now.live;
       if (document.activeElement !== city) city.value = now.city;
     },
     /** Shows the city box and puts the cursor in it. */
     askCity() {
-      city.hidden = false;
+      cityBox.hidden = false;
       city.focus();
       this.say('Type a city for live weather');
     },
