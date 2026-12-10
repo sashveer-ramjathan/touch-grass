@@ -1,0 +1,3 @@
+# Herdr writes these beside a mod it loads or checks; they are not part of the mod.
+touch-grass/jsconfig.json
+touch-grass/*.d.ts

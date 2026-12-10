@@ -4,7 +4,7 @@ Go outside without leaving your editor. A small meadow you can brush, cut and wa
 where you are and an animal that gets used to you, for VS Code, IntelliJ, Herdr and the terminal.
 
 **Status:** early. The terminal meadow, the VS Code extension and the Claude Code plugin work from
-source; IntelliJ and the Herdr panel are not built yet.
+source, and so does the Herdr panel; IntelliJ is not built yet.
 
 ## Layout
 
@@ -16,6 +16,7 @@ source; IntelliJ and the Herdr panel are not built yet.
 | `web` | The meadow as a web page: a WebGL renderer (with a 2D canvas fallback) on the WebAssembly core. Plain ES modules, no bundler. |
 | `shells/vscode` | The VS Code extension: shows `web` in an editor tab and in the bottom panel. |
 | `shells/claude-code` | The Claude Code plugin: `/touch-grass:open`, a nudge when a usage limit stops Claude, and a status line segment. |
+| `shells/herdr` | The Herdr mod: a panel with your level, streak, stamps and badges, and command palette entries that open the meadow in a pane. |
 | `docs/prototype` | The plan page and the browser sketch the design was tuned in. Open `index.html`. |
 
 Each host (the VS Code extension, the IntelliJ plugin, the Herdr mod, the Claude Code plugin) is a
@@ -94,6 +95,17 @@ app in a new window. When a usage limit stops Claude, the status line says it is
 and when the limit resets; an option opens the meadow by itself instead. See
 [shells/claude-code](shells/claude-code/README.md) for the status line set-up.
 
+## The Herdr mod
+
+```bash
+sh shells/herdr/install.sh
+```
+
+In Herdr the meadow is the terminal app in a pane. The mod adds two command palette entries: one
+splits the focused pane and runs `touchgrass` in it, the other opens a small panel with your level,
+streak, stamps, badges and today's quests, which updates when any meadow saves. It reads the shared
+progress file and writes nothing. See [shells/herdr](shells/herdr/README.md).
+
 ## Build and test
 
 ```bash
@@ -103,6 +115,7 @@ scripts/build-web.sh                              # WebAssembly core and binding
 (cd shells/vscode && npm ci && npm run check:web && npm test)
 (cd shells/vscode && npm run test:integration)    # opens the meadow inside a real VS Code
 sh shells/claude-code/tests/run.sh                # the Claude Code plugin's scripts
+node shells/herdr/tests/check.mjs                 # the Herdr mod, against the core's rules
 ```
 
 `rust-toolchain.toml` pins the toolchain, components and the WebAssembly target.
@@ -145,5 +158,5 @@ may refuse to run them.
 - [ ] **M2 Grass in VS Code:** GPU renderer on the WebAssembly core, software fallback, the extension with settings, shared progress and a status bar item and an integration test that opens it inside a real VS Code.
 - [x] **M3 The world:** twelve regions and their animals' behaviour, live weather for a city in the VS Code view and the terminal app, and the opt-in lookup of your city from your IP address.
 - [x] **M4 The game:** shared state file (hosts open at once fold each other's progress in), tools, XP, friendship, the calm meter and deep breaths, badges, a stamp for each region earned by what that place is known for, five quests a region and three a day, the field guide in the VS Code view and the terminal app (`G`), and bonus XP for a break taken while Claude is at its limit.
-- [ ] **M5 IntelliJ, the Herdr panel and the Claude Code plugin:** the Claude Code plugin with `/touch-grass:open`, the limit nudge and the status line segment (done); IntelliJ and the Herdr panel (to do).
+- [ ] **M5 IntelliJ, the Herdr panel and the Claude Code plugin:** the Claude Code plugin with `/touch-grass:open`, the limit nudge and the status line segment (done); the Herdr mod with a stats panel and command palette entries that open the meadow (done); IntelliJ (to do).
 - [ ] **M6 Polish:** sound, install script, weekly recap, first tagged release.

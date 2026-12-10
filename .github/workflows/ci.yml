@@ -52,7 +52,7 @@ jobs:
           cargo run --locked --quiet -p grass-tui -- stats
 
   plugin:
-    name: Claude Code plugin (${{ matrix.os }})
+    name: Claude Code plugin and Herdr mod (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -71,8 +71,11 @@ jobs:
         run: |
           shellcheck --shell=sh --external-sources --severity=warning shells/claude-code/scripts/*.sh shells/claude-code/tests/run.sh
           shellcheck --severity=warning scripts/*.sh
+          shellcheck --shell=sh --severity=warning shells/herdr/install.sh
       - name: Test the scripts
         run: sh shells/claude-code/tests/run.sh
+      - name: Check the Herdr mod against the core
+        run: node shells/herdr/tests/check.mjs
 
   web:
     name: web bundle and VS Code extension

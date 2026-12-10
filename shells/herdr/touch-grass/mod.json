@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Touch Grass",
+  "palette": [
+    { "title": "Touch Grass: open the meadow", "command": "pane.split", "args": { "direction": "right", "argv": ["touchgrass"] }, "words": "grass meadow break outside" },
+    { "title": "Touch Grass: streak and stamps", "command": "mod.open", "args": { "name": "touch-grass" }, "words": "grass stats level streak" }
+  ]
+}
