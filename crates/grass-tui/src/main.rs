@@ -162,12 +162,15 @@ fn stats() -> String {
     let (progress, warning) = path.as_deref().map_or((Progress::default(), None), store::load);
     let (have, need) = progress.level_progress();
     let mut out = format!(
-        "Level {} ({have} of {need} to the next)\n{} blades brushed, {} cut, {} watered, {} strokes\nStreak {} days, best {}\n",
+        "Level {} ({have} of {need} to the next)\n{} blades brushed, {} cut, {} watered, {} strokes\n{} deep breaths, {} of {} badges\nStreak {} days, best {}\n",
         progress.level(),
         progress.brushed,
         progress.cut,
         progress.watered,
         progress.pets,
+        progress.breaths,
+        progress.badges.len(),
+        grass_core::Badge::ALL.len(),
         progress.streak,
         progress.best_streak,
     );

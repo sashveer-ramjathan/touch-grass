@@ -4,6 +4,7 @@
 //! feeds it elapsed time and pointer input, then reads the blades back and draws them.
 
 pub mod blade;
+pub mod calm;
 pub mod field;
 pub mod look;
 pub mod progress;
@@ -13,9 +14,10 @@ pub mod rng;
 pub mod sky;
 
 pub use blade::Blade;
+pub use calm::Calm;
 pub use field::{Field, Pointer, StepEvents, Tool, Weather, Wind};
 pub use look::Look;
-pub use progress::{Progress, Trust};
+pub use progress::{Badge, Outcome, Progress, Trust};
 pub use region::{REGIONS, Region, RegionId, Startle};
 pub use resident::{Mood, Resident};
 pub use sky::{Observation, TimeOfDay};

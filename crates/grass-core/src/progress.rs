@@ -6,8 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+use crate::calm::Calm;
 use crate::field::StepEvents;
-use crate::region::RegionId;
+use crate::region::{REGIONS, RegionId};
 
 /// Blades brushed per point of experience. One slow sweep across a wide meadow touches a few
 /// hundred blades, so the first level takes a minute or so of brushing, not seconds.
@@ -18,6 +19,9 @@ const BRUSHES_PER_CUT: u32 = 8;
 const WATER_LEVEL: u32 = 2;
 /// Stroking the animal is the slow, patient thing to do, so it pays best.
 const XP_PER_PET: u64 = 6;
+/// A deep breath takes half a minute of slow movement, and is what the meadow is for.
+const XP_PER_BREATH: u64 = 10;
+const XP_PER_BADGE: u64 = 15;
 const TRUST_PER_PET: f32 = 0.04;
 const TRUST_PER_FRIGHT: f32 = 0.03;
 
@@ -28,6 +32,114 @@ pub enum Trust {
     Curious,
     Friendly,
     Bonded,
+}
+
+impl Trust {
+    pub fn slug(self) -> &'static str {
+        match self {
+            Trust::Wary => "wary",
+            Trust::Curious => "curious",
+            Trust::Friendly => "friendly",
+            Trust::Bonded => "bonded",
+        }
+    }
+}
+
+/// Something earned once, for good. Each is worth a little experience.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Badge {
+    DeepBreath,
+    FirstFriend,
+    Companion,
+    Globetrotter,
+    WorldTour,
+    WeekOutside,
+    TenThousandBlades,
+    Groundskeeper,
+    RainMaker,
+}
+
+impl Badge {
+    pub const ALL: [Badge; 9] = [
+        Badge::DeepBreath,
+        Badge::FirstFriend,
+        Badge::Companion,
+        Badge::Globetrotter,
+        Badge::WorldTour,
+        Badge::WeekOutside,
+        Badge::TenThousandBlades,
+        Badge::Groundskeeper,
+        Badge::RainMaker,
+    ];
+
+    pub fn slug(self) -> &'static str {
+        match self {
+            Badge::DeepBreath => "deep-breath",
+            Badge::FirstFriend => "first-friend",
+            Badge::Companion => "companion",
+            Badge::Globetrotter => "globetrotter",
+            Badge::WorldTour => "world-tour",
+            Badge::WeekOutside => "week-outside",
+            Badge::TenThousandBlades => "ten-thousand-blades",
+            Badge::Groundskeeper => "groundskeeper",
+            Badge::RainMaker => "rain-maker",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Badge::DeepBreath => "Deep breath",
+            Badge::FirstFriend => "First friend",
+            Badge::Companion => "Companion",
+            Badge::Globetrotter => "Globetrotter",
+            Badge::WorldTour => "World tour",
+            Badge::WeekOutside => "A week outside",
+            Badge::TenThousandBlades => "Ten thousand blades",
+            Badge::Groundskeeper => "Groundskeeper",
+            Badge::RainMaker => "Rain maker",
+        }
+    }
+
+    /// How to earn it, as shown in the field guide.
+    pub fn how(self) -> &'static str {
+        match self {
+            Badge::DeepBreath => "Fill the calm meter by moving slowly",
+            Badge::FirstFriend => "Make friends with a resident",
+            Badge::Companion => "Earn a resident's complete trust",
+            Badge::Globetrotter => "Visit six regions",
+            Badge::WorldTour => "Visit every region",
+            Badge::WeekOutside => "Touch grass seven days in a row",
+            Badge::TenThousandBlades => "Brush ten thousand blades",
+            Badge::Groundskeeper => "Cut two thousand blades",
+            Badge::RainMaker => "Water a thousand blades",
+        }
+    }
+
+    fn earned_by(self, progress: &Progress) -> bool {
+        let trusted = |at_least: Trust| REGIONS.iter().any(|region| progress.trust(region.id) >= at_least);
+        match self {
+            Badge::DeepBreath => progress.breaths >= 1,
+            Badge::FirstFriend => trusted(Trust::Friendly),
+            Badge::Companion => trusted(Trust::Bonded),
+            Badge::Globetrotter => progress.visited.len() >= 6,
+            Badge::WorldTour => progress.visited.len() >= REGIONS.len(),
+            Badge::WeekOutside => progress.best_streak >= 7,
+            Badge::TenThousandBlades => progress.brushed >= 10_000,
+            Badge::Groundskeeper => progress.cut >= 2_000,
+            Badge::RainMaker => progress.watered >= 1_000,
+        }
+    }
+}
+
+/// What one step of play earned, for the host to announce.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Outcome {
+    /// The new level, if the player just reached one.
+    pub level: Option<u32>,
+    /// The calm meter filled: a deep breath.
+    pub breath: bool,
+    pub badges: Vec<Badge>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -52,6 +164,9 @@ pub struct Progress {
     pub visited: BTreeSet<RegionId>,
     /// Where the player was last, so that hosts can reopen there.
     pub last_region: Option<RegionId>,
+    /// Times the calm meter was filled.
+    pub breaths: u64,
+    pub badges: BTreeSet<Badge>,
 }
 
 impl Default for Progress {
@@ -71,6 +186,8 @@ impl Default for Progress {
             stamps: BTreeSet::new(),
             visited: BTreeSet::new(),
             last_region: None,
+            breaths: 0,
+            badges: BTreeSet::new(),
         }
     }
 }
@@ -102,6 +219,46 @@ impl Progress {
         self.xp += u64::from(effort / BRUSHES_PER_XP) + u64::from(events.pets) * XP_PER_PET;
         let after = self.level();
         (after > before).then_some(after)
+    }
+
+    /// One step of play: records what the step produced, moves the calm meter (the hand is moving
+    /// at `speed` field units a second, or is not in the grass), and awards any badges now earned.
+    pub fn play(
+        &mut self,
+        region: RegionId,
+        events: &StepEvents,
+        calm: &mut Calm,
+        dt: f32,
+        speed: Option<f32>,
+    ) -> Outcome {
+        let before = self.level();
+        self.record(region, events);
+        let breath = calm.step(dt, speed);
+        if breath {
+            self.breaths += 1;
+            self.xp += XP_PER_BREATH;
+        }
+        let badges = self.award_badges();
+        let after = self.level();
+        Outcome {
+            level: (after > before).then_some(after),
+            breath,
+            badges,
+        }
+    }
+
+    /// Awards every badge that is now earned and was not held before, and returns them. Hosts call
+    /// this after anything outside [`Progress::play`] that can earn one: a visit, a check-in.
+    pub fn award_badges(&mut self) -> Vec<Badge> {
+        let new: Vec<Badge> = Badge::ALL
+            .into_iter()
+            .filter(|badge| !self.badges.contains(badge) && badge.earned_by(self))
+            .collect();
+        for badge in &new {
+            self.badges.insert(*badge);
+            self.xp += XP_PER_BADGE;
+        }
+        new
     }
 
     pub fn level(&self) -> u32 {
@@ -176,6 +333,92 @@ mod tests {
         StepEvents {
             brushed: n,
             ..StepEvents::default()
+        }
+    }
+
+    #[test]
+    fn a_deep_breath_is_counted_paid_for_and_earns_its_badge_once() {
+        let mut progress = Progress::default();
+        let mut calm = Calm::default();
+        let quiet = StepEvents::default();
+        let mut outcomes = Vec::new();
+        // Seventy seconds of slow brushing: two breaths.
+        for _ in 0..(70 * 60) {
+            let outcome = progress.play(RegionId::Cape, &quiet, &mut calm, 1.0 / 60.0, Some(200.0));
+            if outcome != Outcome::default() {
+                outcomes.push(outcome);
+            }
+        }
+        assert_eq!(progress.breaths, 2);
+        assert_eq!(progress.xp, 2 * XP_PER_BREATH + XP_PER_BADGE);
+        assert_eq!(outcomes.len(), 2);
+        assert_eq!(outcomes[0].badges, vec![Badge::DeepBreath]);
+        assert!(outcomes[0].breath && outcomes[1].breath);
+        assert!(outcomes[1].badges.is_empty());
+    }
+
+    #[test]
+    fn badges_follow_what_was_done_and_are_awarded_once() {
+        let mut progress = Progress::default();
+        assert!(progress.award_badges().is_empty());
+        for region in RegionId::ALL.into_iter().take(6) {
+            progress.visit(region);
+        }
+        progress.add_trust(RegionId::Cape, 0.7);
+        progress.brushed = 10_000;
+        for day in 1..=7 {
+            progress.check_in(day);
+        }
+        assert_eq!(
+            progress.award_badges(),
+            vec![
+                Badge::FirstFriend,
+                Badge::Globetrotter,
+                Badge::WeekOutside,
+                Badge::TenThousandBlades
+            ]
+        );
+        assert_eq!(progress.xp, 4 * XP_PER_BADGE);
+        assert!(progress.award_badges().is_empty());
+        // Losing the streak or the trust later does not take a badge back.
+        progress.check_in(100);
+        progress.add_trust(RegionId::Cape, -1.0);
+        assert_eq!(progress.badges.len(), 4);
+    }
+
+    #[test]
+    fn a_level_reached_through_a_breath_or_a_badge_is_reported() {
+        let mut progress = Progress {
+            xp: xp_for_level(2) - 1,
+            ..Progress::default()
+        };
+        let mut calm = Calm::default();
+        let levels: Vec<u32> = (0..(31 * 60))
+            .filter_map(|_| {
+                progress
+                    .play(
+                        RegionId::Cape,
+                        &StepEvents::default(),
+                        &mut calm,
+                        1.0 / 60.0,
+                        Some(200.0),
+                    )
+                    .level
+            })
+            .collect();
+        assert_eq!(levels, vec![2]);
+    }
+
+    #[test]
+    fn every_badge_has_its_own_slug_and_words() {
+        let slugs: BTreeSet<&str> = Badge::ALL.iter().map(|badge| badge.slug()).collect();
+        assert_eq!(slugs.len(), Badge::ALL.len());
+        for badge in Badge::ALL {
+            assert_eq!(
+                serde_json::to_string(&badge).unwrap(),
+                format!("\"{}\"", badge.slug())
+            );
+            assert!(!badge.label().is_empty() && !badge.how().is_empty());
         }
     }
 

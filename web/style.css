@@ -196,11 +196,86 @@ body {
 }
 .tg-friend { opacity: 0.85; }
 
+.tg-calm { width: 44px; }
+.tg-calm .tg-meter-fill { background: #8fc7e8; transition: width 0.25s linear; }
+.tg-calm-label { opacity: 0.75; }
+
+/* The field guide lies over the meadow, which keeps moving behind it. */
+.tg-guide {
+  position: absolute;
+  inset: 10px;
+  z-index: 6;
+  overflow: auto;
+  padding: 12px 14px 14px;
+  border: 1px solid #33463a;
+  border-radius: 10px;
+  background: rgba(16, 26, 20, 0.94);
+  cursor: default;
+}
+.tg-guide[hidden] { display: none; }
+.tg-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tg-guide-title { margin: 0; font-size: 1.15em; font-weight: 600; }
+.tg-guide-sub {
+  margin: 14px 0 6px;
+  font-size: 0.85em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.tg-guide-totals { margin: 6px 0 0; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.tg-guide-regions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+.tg-guide-region {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 10px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: #1a2620;
+  border: 1px solid #33463a;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.tg-guide-region:hover { background: #223028; }
+.tg-guide-region:focus-visible { outline: 2px solid #9fd67a; outline-offset: 1px; }
+.tg-guide-region[aria-current='true'] { border-color: #9fd67a; }
+.tg-guide-region .tg-meter { width: 100%; margin-top: 2px; }
+.tg-guide-coord { opacity: 0.6; font-size: 0.85em; }
+.tg-guide-unknown { border-style: dashed; opacity: 0.7; }
+.tg-guide-unknown strong { font-size: 1.3em; line-height: 1; }
+.tg-guide-badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tg-guide-badge { display: flex; flex-direction: column; opacity: 0.6; }
+.tg-guide-badge span { font-size: 0.9em; }
+.tg-guide-earned { opacity: 1; }
+.tg-guide-earned strong { color: #9fd67a; }
+
 @media (max-width: 520px) {
   .tg-perf { top: auto; bottom: 8px; left: 12px; right: 12px; max-width: none; text-align: left; }
   .tg-toast { bottom: 34px; }
   .tg-stats { margin-left: 0; }
-  .tg-friend { display: none; }
+  .tg-friend,
+  .tg-calm-label { display: none; }
+  .tg-guide { inset: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tg-toast,

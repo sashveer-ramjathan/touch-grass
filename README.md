@@ -133,6 +133,6 @@ may refuse to run them.
 - [ ] **M1 Grass in the terminal:** live `touchgrass` with brushing, cutting, regrowth, wind, weather and one animal (done); checking mouse-motion reporting inside Herdr, VS Code and JetBrains terminals (to do).
 - [ ] **M2 Grass in VS Code:** GPU renderer on the WebAssembly core, software fallback, the extension with settings, shared progress and a status bar item and an integration test that opens it inside a real VS Code.
 - [ ] **M3 The world:** twelve regions and their animals' behaviour, live weather for a typed city in the VS Code view (done); live weather in the terminal app, and the opt-in lookup of your city from your IP address (to do).
-- [ ] **M4 The game:** shared state file, tools, calm meter, quests, XP, friendship, field guide, badges.
+- [ ] **M4 The game:** shared state file, tools, XP, friendship, the calm meter and deep breaths, badges, and the field guide in the VS Code view (done); quests, region stamps, the field guide in the terminal app, and bonus XP for a break taken during a Claude limit (to do).
 - [ ] **M5 IntelliJ, the Herdr panel and the Claude Code plugin:** the Claude Code plugin with `/touch-grass:open`, the limit nudge and the status line segment (done); IntelliJ and the Herdr panel (to do).
 - [ ] **M6 Polish:** sound, install script, weekly recap, first tagged release.

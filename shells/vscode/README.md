@@ -9,7 +9,11 @@ it flat. Each region has an animal that comes closer the gentler you are.
 - The status bar shows your level and streak; clicking it opens the meadow.
 
 Keys, when the meadow has focus: `1` hand, `2` shears, `3` watering can (from level 2), `R` next
-region, `W` weather, `T` time of day, `D` turn the wind.
+region, `W` weather, `T` time of day, `D` turn the wind, `G` the field guide.
+
+Move slowly through the grass and the **calm** meter fills; filling it is a deep breath, which pays
+more than anything else. Thrashing empties it. The **field guide** lists every region (the ones you
+have not been to as question marks), how each resident feels about you, and the badges.
 
 ## Settings
 

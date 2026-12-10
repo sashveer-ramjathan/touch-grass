@@ -119,6 +119,10 @@ export async function start(root) {
       view.windDir = -view.windDir;
       applyAir();
     },
+    guide() {
+      if (ui.guide.open) ui.guide.hide();
+      else ui.guide.show(JSON.parse(game.guideJson()), view.region);
+    },
   };
   const ui = buildUi(root, regions, on);
   const air = new Air(ui.air);
@@ -298,6 +302,7 @@ export async function start(root) {
     else if (key === 'w') on.weather(after(WEATHERS, view.weather));
     else if (key === 't') on.time(after(['auto', ...TIMES], view.time));
     else if (key === 'd') on.wind();
+    else if (key === 'g') on.guide();
     else return;
     event.preventDefault();
   });
@@ -355,14 +360,20 @@ export async function start(root) {
       meadow.clearPointer();
     }
 
-    const [brushed, cut, watered, pets, startled, level] = meadow.step(dt, game);
-    if (brushed || cut || watered || pets || startled) dirty = true;
+    const [brushed, cut, watered, pets, startled, level, breath, news] = meadow.step(dt, game);
+    if (brushed || cut || watered || pets || startled || breath || news) dirty = true;
     if (brushed && pointer.inside) air.stir(pointer.x, pointer.y, brushed);
     if (startled) ui.say(`You startled the ${region().resident}. Slower next time`);
     else if (pets) ui.say(`The ${region().resident} likes that`);
     if (level) {
       ui.say(level === 2 ? 'Level 2: the watering can is yours' : `Level ${level}`);
       ui.setTool(view.tool, game.waterUnlocked());
+    }
+    if (breath) ui.say('Slow and steady. Take a deep breath');
+    if (news) {
+      /** @type {{ label: string }[]} */
+      const badges = JSON.parse(game.takeBadges());
+      for (const badge of badges) ui.say(`Badge earned: ${badge.label}`);
     }
 
     const blades = meadow.blades();
@@ -421,6 +432,8 @@ export async function start(root) {
         resident: region().resident,
         trust: game.trust(view.region),
         mood: MOODS[mood] ?? '',
+        calm: game.calm(),
+        breaths: game.breaths(),
       });
       ui.setPerf(
         settings.showStats

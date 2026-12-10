@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use grass_core::{Field, Pointer, Progress, REGIONS, RegionId, Tool, Trust, Weather};
+use grass_core::{Calm, Field, Pointer, Progress, REGIONS, RegionId, Tool, Weather};
 
 use crate::canvas::{Look, Rgb, TimeOfDay, paint};
 
@@ -50,6 +50,7 @@ struct Hand {
 pub struct App {
     field: Field,
     progress: Progress,
+    calm: Calm,
     region: RegionId,
     weather: Weather,
     wind_dir: f32,
@@ -76,6 +77,7 @@ impl App {
         let mut app = Self {
             field: Field::with_detail(region, cols as f32 * CELL_W, rows as f32 * CELL_H, seed, DETAIL),
             progress,
+            calm: Calm::default(),
             region,
             weather,
             wind_dir: 1.0,
@@ -260,7 +262,17 @@ impl App {
         } else if events.pets > 0 {
             self.say(format!("The {resident} likes that"));
         }
-        if let Some(level) = self.progress.record(self.region, &events) {
+        let speed = pointer.map(|pointer| pointer.vx.hypot(pointer.vy));
+        let outcome = self
+            .progress
+            .play(self.region, &events, &mut self.calm, dt, speed);
+        if outcome.breath {
+            self.say("Slow and steady. Take a deep breath".to_owned());
+        }
+        if let Some(badge) = outcome.badges.first() {
+            self.say(format!("Badge earned: {}", badge.label()));
+        }
+        if let Some(level) = outcome.level {
             self.say(match level {
                 2 => "Level 2: the watering can is yours (press 3)".to_owned(),
                 level => format!("Level {level}"),
@@ -318,14 +330,10 @@ impl App {
             Tool::Shears => "shears",
             Tool::Water => "water",
         };
-        let trust = match self.progress.trust(self.region) {
-            Trust::Wary => "wary",
-            Trust::Curious => "curious",
-            Trust::Friendly => "friendly",
-            Trust::Bonded => "bonded",
-        };
+        let trust = self.progress.trust(self.region).slug();
+        let calm = (self.calm.level() * 100.0).round() as u32;
         let mut status = format!(
-            " {} · {} · {}  |  {tool}  |  {} brushed  |  Lv {} {bar}  |  streak {}d  |  {}: {}, {trust}",
+            " {} · {} · {}  |  {tool}  |  {} brushed  |  calm {calm}%  |  Lv {} {bar}  |  streak {}d  |  {}: {}, {trust}",
             region.label,
             self.weather.slug(),
             self.look.time.slug(),

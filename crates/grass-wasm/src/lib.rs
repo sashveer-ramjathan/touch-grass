@@ -6,7 +6,8 @@
 
 use grass_core::look::Body;
 use grass_core::{
-    Blade, Field, Mood, Observation, Pointer, Progress, REGIONS, RegionId, TimeOfDay, Tool, Trust, Weather,
+    Badge, Blade, Calm, Field, Mood, Observation, Pointer, Progress, REGIONS, RegionId, TimeOfDay, Tool,
+    Trust, Weather,
 };
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -38,18 +39,25 @@ impl Meadow {
 
     /// Advances by `dt` seconds and records what happened in `game`.
     ///
-    /// Returns six counts: blades brushed, cut and watered, strokes of the resident, times it was
-    /// startled, and the new level if the player just reached one (otherwise 0).
+    /// Returns eight counts: blades brushed, cut and watered, strokes of the resident, times it was
+    /// startled, the new level if the player just reached one (otherwise 0), 1 if the calm meter
+    /// just filled (a deep breath), and how many newly earned badges wait in [`Game::take_badges`].
     pub fn step(&mut self, dt: f32, game: &mut Game) -> Vec<u32> {
         let events = self.field.step(dt, self.pointer);
-        let level = game.progress.record(self.region, &events).unwrap_or(0);
+        let speed = self.pointer.map(|pointer| pointer.vx.hypot(pointer.vy));
+        let outcome = game
+            .progress
+            .play(self.region, &events, &mut game.calm, dt, speed);
+        game.news.extend(outcome.badges);
         vec![
             events.brushed,
             events.cut,
             events.watered,
             events.pets,
             events.startled,
-            level,
+            outcome.level.unwrap_or(0),
+            u32::from(outcome.breath),
+            u32::try_from(game.news.len()).unwrap_or(u32::MAX),
         ]
     }
 
@@ -150,6 +158,59 @@ impl Meadow {
 pub struct Game {
     progress: Progress,
     fresh: bool,
+    /// The calm meter. It belongs to this sitting and is not saved.
+    calm: Calm,
+    /// Badges earned and not yet announced.
+    news: Vec<Badge>,
+}
+
+#[derive(Serialize)]
+struct BadgeInfo {
+    slug: &'static str,
+    label: &'static str,
+    how: &'static str,
+    earned: bool,
+}
+
+impl BadgeInfo {
+    fn of(badge: Badge, earned: bool) -> Self {
+        BadgeInfo {
+            slug: badge.slug(),
+            label: badge.label(),
+            how: badge.how(),
+            earned,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct GuideRegion {
+    slug: &'static str,
+    label: &'static str,
+    coord: &'static str,
+    resident: &'static str,
+    stamp: &'static str,
+    visited: bool,
+    stamped: bool,
+    trust: &'static str,
+    /// Trust as a number, 0.0 to 1.0.
+    trust_value: f32,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Guide {
+    regions: Vec<GuideRegion>,
+    badges: Vec<BadgeInfo>,
+    level: u32,
+    streak: u32,
+    best_streak: u32,
+    brushed: u64,
+    cut: u64,
+    watered: u64,
+    pets: u64,
+    breaths: u64,
 }
 
 #[wasm_bindgen]
@@ -157,16 +218,73 @@ impl Game {
     /// Loads progress from saved JSON. Empty or unreadable text starts afresh; `fresh` says so.
     #[wasm_bindgen(constructor)]
     pub fn new(json: &str) -> Game {
-        match serde_json::from_str(json) {
-            Ok(progress) => Game {
-                progress,
-                fresh: false,
-            },
-            Err(_) => Game {
-                progress: Progress::default(),
-                fresh: true,
-            },
+        let (progress, fresh) = match serde_json::from_str(json) {
+            Ok(progress) => (progress, false),
+            Err(_) => (Progress::default(), true),
+        };
+        Game {
+            progress,
+            fresh,
+            calm: Calm::default(),
+            news: Vec::new(),
         }
+    }
+
+    /// How full the calm meter is, 0.0 to 1.0. Slow, steady movement fills it.
+    pub fn calm(&self) -> f32 {
+        self.calm.level()
+    }
+
+    /// Times the calm meter has been filled.
+    pub fn breaths(&self) -> f64 {
+        self.progress.breaths as f64
+    }
+
+    /// Badges earned since this was last called, as a JSON array of `{slug, label, how, earned}`.
+    #[wasm_bindgen(js_name = takeBadges)]
+    pub fn take_badges(&mut self) -> String {
+        let news: Vec<BadgeInfo> = self
+            .news
+            .drain(..)
+            .map(|badge| BadgeInfo::of(badge, true))
+            .collect();
+        serde_json::to_string(&news).unwrap_or_default()
+    }
+
+    /// The field guide as JSON: every region with whether it was visited, its stamp and how its
+    /// resident feels; every badge; and the totals.
+    #[wasm_bindgen(js_name = guideJson)]
+    pub fn guide_json(&self) -> String {
+        let progress = &self.progress;
+        let guide = Guide {
+            regions: REGIONS
+                .iter()
+                .map(|region| GuideRegion {
+                    slug: region.slug,
+                    label: region.label,
+                    coord: region.coord,
+                    resident: region.resident,
+                    stamp: region.stamp,
+                    visited: progress.visited.contains(&region.id),
+                    stamped: progress.stamps.contains(&region.id),
+                    trust: progress.trust(region.id).slug(),
+                    trust_value: progress.trust.get(&region.id).copied().unwrap_or(0.0),
+                })
+                .collect(),
+            badges: Badge::ALL
+                .into_iter()
+                .map(|badge| BadgeInfo::of(badge, progress.badges.contains(&badge)))
+                .collect(),
+            level: progress.level(),
+            streak: progress.streak,
+            best_streak: progress.best_streak,
+            brushed: progress.brushed,
+            cut: progress.cut,
+            watered: progress.watered,
+            pets: progress.pets,
+            breaths: progress.breaths,
+        };
+        serde_json::to_string(&guide).unwrap_or_default()
     }
 
     /// True if the saved text given to the constructor could not be used.
@@ -182,12 +300,16 @@ impl Game {
     /// Records that the player touched grass on `day` (a day number; use local days). Returns the streak.
     #[wasm_bindgen(js_name = checkIn)]
     pub fn check_in(&mut self, day: u32) -> u32 {
-        self.progress.check_in(day)
+        let streak = self.progress.check_in(day);
+        self.news.extend(self.progress.award_badges());
+        streak
     }
 
     /// Marks a region as visited and as the last place seen. Returns true on a first visit.
     pub fn visit(&mut self, region: &str) -> bool {
-        RegionId::from_slug(region).is_some_and(|region| self.progress.visit(region))
+        let first = RegionId::from_slug(region).is_some_and(|region| self.progress.visit(region));
+        self.news.extend(self.progress.award_badges());
+        first
     }
 
     /// The region the player was in last, if any.
@@ -227,14 +349,10 @@ impl Game {
 
     /// How the resident of `region` feels about the player: wary, curious, friendly or bonded.
     pub fn trust(&self, region: &str) -> String {
-        let trust = RegionId::from_slug(region).map_or(Trust::Wary, |region| self.progress.trust(region));
-        match trust {
-            Trust::Wary => "wary",
-            Trust::Curious => "curious",
-            Trust::Friendly => "friendly",
-            Trust::Bonded => "bonded",
-        }
-        .to_owned()
+        RegionId::from_slug(region)
+            .map_or(Trust::Wary, |region| self.progress.trust(region))
+            .slug()
+            .to_owned()
     }
 }
 
@@ -366,6 +484,47 @@ mod tests {
     }
 
     #[test]
+    fn slow_brushing_fills_the_calm_meter_and_the_badge_is_handed_over_once() {
+        let (mut meadow, mut game) = (meadow("cape"), Game::new(""));
+        let mut breaths = 0;
+        for frame in 0..(32 * 60) {
+            // A hand drifting back and forth at 200 units a second.
+            let x = 300.0 + 100.0 * ((frame / 30) % 2) as f32;
+            meadow.set_pointer(x, 250.0, 200.0, 0.0, false, "hand");
+            let counts = meadow.step(1.0 / 60.0, &mut game);
+            assert_eq!(counts.len(), 8);
+            breaths += counts[6];
+        }
+        assert_eq!((breaths, game.breaths()), (1, 1.0));
+        assert!(game.calm() < 0.2);
+        let badges = game.take_badges();
+        assert!(badges.contains(r#""slug":"deep-breath""#), "{badges}");
+        assert_eq!(game.take_badges(), "[]");
+    }
+
+    #[test]
+    fn the_field_guide_lists_every_region_and_badge() {
+        let mut game = Game::new(r#"{"xp":700,"trust":{"cape":0.7},"breaths":3}"#);
+        game.visit("cape");
+        let guide: serde_json::Value = serde_json::from_str(&game.guide_json()).unwrap();
+        assert_eq!(guide["regions"].as_array().unwrap().len(), REGIONS.len());
+        assert_eq!(guide["badges"].as_array().unwrap().len(), Badge::ALL.len());
+        let cape = guide["regions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|region| region["slug"] == "cape")
+            .unwrap();
+        assert_eq!(
+            (cape["visited"].as_bool(), cape["trust"].as_str()),
+            (Some(true), Some("friendly"))
+        );
+        assert_eq!(guide["breaths"], 3);
+        // Visiting with a friend already made earns that badge, and the visit hands it over.
+        assert!(game.take_badges().contains("first-friend"));
+    }
+
+    #[test]
     fn blades_are_packed_eight_numbers_each() {
         let meadow = meadow("cotswolds");
         let packed = meadow.blades();
@@ -418,7 +577,7 @@ mod tests {
     #[test]
     fn brushing_is_recorded_in_the_game() {
         let (mut meadow, mut game) = (meadow("cape"), Game::new(""));
-        assert_eq!(meadow.step(1.0 / 60.0, &mut game), vec![0; 6]);
+        assert_eq!(meadow.step(1.0 / 60.0, &mut game), vec![0; 8]);
         meadow.set_pointer(200.0, 250.0, 0.0, 0.0, false, "no-such-tool");
         let events = meadow.step(1.0 / 60.0, &mut game);
         assert!(events[0] > 0);

@@ -1,6 +1,7 @@
 // @ts-check
 // The page around the meadow: the canvases, the bar of controls and the small readouts.
 
+import { buildGuide } from './guide.js';
 import { TIMES, WEATHERS } from './look.js';
 
 /** @typedef {import('./look.js').Region} Region */
@@ -12,6 +13,7 @@ import { TIMES, WEATHERS } from './look.js';
  * @property {(slug: string) => void} time   A time of day, or 'auto' to follow the clock.
  * @property {(slug: string) => void} tool
  * @property {() => void} wind               Turn the wind around.
+ * @property {() => void} guide              Open or close the field guide.
  * @property {(name: string, place?: import('./sky.js').Place | null) => void} city
  *   The city whose real weather "live" shows, with the place picked from the suggestions if one was.
  * @property {(text: string) => Promise<import('./sky.js').Place[]>} places  Suggestions for a typed city.
@@ -241,6 +243,12 @@ export function buildUi(root, regions, on) {
   wind.title = 'Turn the wind around (D)';
   wind.addEventListener('click', on.wind);
 
+  const guideButton = el('button', 'tg-tool', 'Guide');
+  guideButton.type = 'button';
+  guideButton.title = 'Field guide: regions, residents and badges (G)';
+  guideButton.addEventListener('click', on.guide);
+  const guide = buildGuide(stage, on.region);
+
   const stats = el('div', 'tg-stats');
   const level = el('span', 'tg-level', 'Lv 1');
   const meter = el('span', 'tg-meter');
@@ -248,15 +256,38 @@ export function buildUi(root, regions, on) {
   meter.append(fill);
   meter.setAttribute('role', 'progressbar');
   meter.setAttribute('aria-label', 'Progress to the next level');
+  const calm = el('span', 'tg-meter tg-calm');
+  const calmFill = el('span', 'tg-meter-fill');
+  calm.append(calmFill);
+  calm.setAttribute('role', 'progressbar');
+  calm.setAttribute('aria-label', 'Calm');
+  const calmLabel = el('span', 'tg-calm-label', 'Calm');
   const streak = el('span', 'tg-streak');
   const friend = el('span', 'tg-friend');
-  stats.append(level, meter, streak, friend);
+  stats.append(level, meter, calmLabel, calm, streak, friend);
 
-  bar.append(tools, region, weather, cityBox, time, wind, stats);
+  bar.append(tools, region, weather, cityBox, time, wind, guideButton, stats);
   root.append(stage, bar);
 
   let toastTimer = 0;
+  let toastSince = 0;
+  /** @type {string[]} */
+  const waiting = [];
+  /** Shows the next waiting message, once the one on screen has had time to be read. */
+  const nextToast = () => {
+    const text = waiting.shift();
+    if (text === undefined) {
+      toast.classList.remove('tg-toast-on');
+      return;
+    }
+    toast.textContent = text;
+    toast.classList.add('tg-toast-on');
+    toastSince = performance.now();
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(nextToast, waiting.length ? 1800 : 3200);
+  };
   return {
+    guide,
     stage,
     air,
     /** The canvas the meadow is drawn on. */
@@ -304,7 +335,7 @@ export function buildUi(root, regions, on) {
       stage.dataset.tool = tool;
     },
     /**
-     * @param {{ level: number, have: number, need: number, streak: number, resident: string, trust: string, mood: string }} s
+     * @param {{ level: number, have: number, need: number, streak: number, resident: string, trust: string, mood: string, calm: number, breaths: number }} s
      */
     setStats(s) {
       level.textContent = `Lv ${s.level}`;
@@ -315,6 +346,11 @@ export function buildUi(root, regions, on) {
       streak.textContent = s.streak === 1 ? '1 day' : `${s.streak} days`;
       streak.title = 'Days in a row you have touched grass';
       friend.textContent = `${title(s.resident)}: ${s.mood}, ${s.trust}`;
+      const full = Math.round(Math.min(1, Math.max(0, s.calm)) * 100);
+      calmFill.style.width = `${full}%`;
+      calm.setAttribute('aria-valuenow', String(full));
+      const breaths = s.breaths === 1 ? '1 deep breath' : `${s.breaths} deep breaths`;
+      calm.title = calmLabel.title = `Move slowly through the grass to fill it. ${breaths} so far`;
     },
     /** @param {string} text  Empty hides the readout. */
     setPerf(text) {
@@ -323,10 +359,15 @@ export function buildUi(root, regions, on) {
     },
     /** Shows a short message over the meadow for a few seconds. @param {string} text */
     say(text) {
-      toast.textContent = text;
-      toast.classList.add('tg-toast-on');
+      const showing = toast.classList.contains('tg-toast-on');
+      // The same thing said again (every stroke of the animal says it likes that) is not news.
+      if (text === waiting[waiting.length - 1] || (showing && !waiting.length && text === toast.textContent)) return;
+      waiting.push(text);
+      if (waiting.length > 4) waiting.shift();
+      // What is on screen gets a moment to be read before the next message replaces it.
+      const wait = showing ? Math.max(0, 1500 - (performance.now() - toastSince)) : 0;
       clearTimeout(toastTimer);
-      toastTimer = window.setTimeout(() => toast.classList.remove('tg-toast-on'), 3200);
+      toastTimer = window.setTimeout(nextToast, wait);
     },
   };
 }
