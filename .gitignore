@@ -1,0 +1,9 @@
+/target
+node_modules/
+*.vsix
+dist/
+pkg/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store

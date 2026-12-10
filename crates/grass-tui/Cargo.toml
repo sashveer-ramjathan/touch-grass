@@ -1,0 +1,17 @@
+[package]
+name = "grass-tui"
+description = "Touch Grass in a terminal."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "touchgrass"
+path = "src/main.rs"
+
+[dependencies]
+grass-core.workspace = true
+
+[lints]
+workspace = true

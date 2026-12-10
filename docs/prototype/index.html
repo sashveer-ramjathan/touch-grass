@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Touch Grass build plan</title>
+<meta name="claude:search" content="A build plan for Touch Grass, a virtual grass-touching extension for VS Code, IntelliJ, Herdr, Claude Code and any terminal, written in Rust. The page opens with a playable canvas prototype where you brush and cut grass, pet an animal, and switch between twelve regions, time of day, weather and tools, with quests and a field guide. Below it are the architecture, regions and animals, live weather, gamification, repository layout, CI pipelines, milestones and open decisions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400..700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout: one 760px reading column; the prototype and wide figures break out to 1040px. */
+  --bg: #f2f6ee;
+  --panel: #ffffff;
+  --ink: #16261b;
+  --muted: #56685b;
+  --line: #d3ddd0;
+  --accent: #2c7a38;
+  --bloom: #b23d78;
+  --sun: #a86a00;
+  --display: "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
+  --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1915; --panel: #15231d; --ink: #e2ecdf; --muted: #9bb0a0; --line: #2a3b32;
+    --accent: #7fcf7a; --bloom: #f08fba; --sun: #f0c058; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1915; --panel: #15231d; --ink: #e2ecdf; --muted: #9bb0a0; --line: #2a3b32;
+  --accent: #7fcf7a; --bloom: #f08fba; --sun: #f0c058; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.6 var(--body); }
+main { max-width: 1040px; margin: 0 auto; padding: 40px 20px 80px; display: flex; flex-direction: column; gap: 56px; }
+section, header { display: flex; flex-direction: column; gap: 16px; }
+.col { max-width: 760px; display: flex; flex-direction: column; gap: 14px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.1; }
+h1 { font-size: clamp(2.4rem, 6vw, 3.8rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.01em; }
+h3 { font-size: 1.1rem; font-weight: 700; }
+p, ul, ol { margin: 0; }
+ul, ol { padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; }
+a { color: var(--accent); }
+code { font: 0.86em var(--mono); background: color-mix(in srgb, var(--accent) 12%, transparent); padding: 1px 5px; border-radius: 4px; }
+.status { font: 600 0.8rem var(--mono); color: var(--bloom); text-transform: uppercase; letter-spacing: 0.08em; }
+.lede { font-size: 1.2rem; color: var(--muted); max-width: 680px; }
+.muted { color: var(--muted); }
+.small { font-size: 0.9rem; }
+
+/* prototype */
+.proto { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.stage { position: relative; height: 380px; background: #6db7ee; overflow: hidden; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage.pixel canvas { image-rendering: pixelated; }
+.stage.paint #c-back { filter: blur(1.6px) saturate(1.25); }
+.stage.paint #g-back { filter: blur(.6px) saturate(1.2); }
+.stage.paint #c-mid, .stage.paint #g-front, .stage.paint #field { filter: saturate(1.15); }
+.stage.paint::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .55; mix-blend-mode: overlay; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"); }
+#field { touch-action: pan-y; cursor: grab; }
+#field.cutting { cursor: crosshair; }
+.controls { display: flex; flex-wrap: wrap; gap: 14px 22px; padding: 14px 16px; border-top: 1px solid var(--line); align-items: center; }
+.group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.group > span { font: 600 0.74rem var(--mono); text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { font: 500 0.88rem var(--body); color: var(--ink); background: transparent; border: 0; border-right: 1px solid var(--line); padding: 6px 11px; cursor: pointer; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--bg); font-weight: 700; }
+select { font: 500 0.9rem var(--body); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+button:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--bloom); outline-offset: 2px; }
+.hud { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0; border-top: 1px solid var(--line); }
+.hud div { padding: 12px 16px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hud div:last-child { border-right: 0; }
+.hud b { font: 700 1.5rem var(--display); font-variant-numeric: tabular-nums; }
+.hud span { font-size: 0.8rem; color: var(--muted); }
+.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.badge { font-size: 0.84rem; padding: 4px 10px; border-radius: 999px; border: 1px dashed var(--line); color: var(--muted); }
+.badge.stamp { border-style: dotted; }
+.guide { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 28px; padding: 14px 16px; border-top: 1px solid var(--line); }
+.guide > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.guide p, .guide li { font-size: 0.92rem; }
+.coord, .try { font: 600 0.74rem var(--mono); text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.narr { min-height: 2.9em; padding: 10px 16px; border-top: 1px solid var(--line); font-style: italic; color: var(--bloom); font-size: 0.95rem; }
+.group > span.perf { text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.badge.gold { border: 1px solid var(--sun); color: var(--sun); font-weight: 700; }
+.calm { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); }
+.calm .bar { flex: 1; margin: 0; max-width: 360px; } .calm .bar i { background: var(--bloom); transition: width .2s linear; }
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px 28px; padding: 14px 16px; border-top: 1px solid var(--line); }
+.panels > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.quests { list-style: none; padding: 0; gap: 4px; }
+.quests li { display: flex; justify-content: space-between; gap: 12px; font-size: 0.9rem; }
+.quests li b { font: 600 0.8rem var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.quests li.done span { text-decoration: line-through; color: var(--muted); } .quests li.done b { color: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; } .chips .badge { font-size: 0.8rem; padding: 2px 9px; }
+.seg button:disabled { color: var(--muted); cursor: not-allowed; font-style: italic; }
+#field[data-tool="shears"] { cursor: crosshair; } #field[data-tool="water"] { cursor: cell; } #field.using { cursor: grabbing; } #field[data-tool="shears"].using { cursor: crosshair; }
+.badge.on { border: 1px solid var(--bloom); color: var(--bloom); font-weight: 600; }
+
+/* tables and cards */
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 0.93rem; min-width: 620px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 0.74rem var(--mono); text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+tr:last-child td { border-bottom: 0; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.card p, .card li { font-size: 0.94rem; }
+.note { border-left: 3px solid var(--sun); padding: 4px 0 4px 14px; }
+.note b { color: var(--sun); }
+figure { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+figure .scroll { padding: 12px; }
+figure svg { display: block; min-width: 760px; max-width: 100%; height: auto; color: var(--ink); font-family: var(--body); }
+figcaption { font-size: 0.88rem; color: var(--muted); max-width: 760px; }
+pre { margin: 0; font: 0.84rem/1.55 var(--mono); padding: 14px 16px; overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.steps { list-style: none; padding: 0; gap: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.steps li { display: grid; grid-template-columns: 56px 1fr; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.steps li:last-child { border-bottom: 0; }
+.steps .m { font: 600 0.9rem var(--mono); color: var(--accent); }
+.steps p { font-size: 0.94rem; color: var(--muted); }
+.decide li b { color: var(--bloom); }
+@media (max-width: 480px) { body { font-size: 16px; } .stage { height: 300px; } }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <div class="status">Plan for review · 10 December 2026 · nothing built yet</div>
+  <h1>Touch Grass</h1>
+  <p class="lede">A patch of grass that lives in your editor. Brush it, cut it, pet whatever wanders through it. The sky and weather match the one outside your window. Written in Rust, shipped to VS Code, IntelliJ, Herdr, Claude Code and any terminal.</p>
+</header>
+
+<section aria-labelledby="h-proto">
+  <div class="col">
+    <h2 id="h-proto">Try the idea first</h2>
+    <p>This is a throwaway JavaScript sketch of the feel, not the product. Pick a tool. With the hand, move to brush and drag to press the grass flat, which stays long enough to draw in. Shears cut. The watering can thickens the grass and brings up flowers. Click the animal to pet it, hold to scratch, hold still to let it come to you. Move slowly and the calm meter fills. Then change region: there are twelve, and each has its own grass, flora, wildlife and one thing that only happens there.</p>
+  </div>
+  <div class="proto">
+    <div class="stage" id="stage"><canvas id="c-back" aria-hidden="true"></canvas><canvas id="g-back" aria-hidden="true"></canvas><canvas id="c-mid" aria-hidden="true"></canvas><canvas id="g-front" aria-hidden="true"></canvas><canvas id="field" data-tool="hand" aria-label="Interactive grass field prototype"></canvas></div>
+    <div class="controls">
+      <div class="group"><span>Region</span><select id="region" aria-label="Region"></select></div>
+      <div class="group"><span>Time</span><div class="seg" id="time"><button type="button" data-v="dawn" aria-pressed="false">Dawn</button><button type="button" data-v="day" aria-pressed="true">Day</button><button type="button" data-v="dusk" aria-pressed="false">Dusk</button><button type="button" data-v="night" aria-pressed="false">Night</button></div></div>
+      <div class="group"><span>Weather</span><div class="seg" id="weather"><button type="button" data-v="clear" aria-pressed="true">Clear</button><button type="button" data-v="wind" aria-pressed="false">Windy</button><button type="button" data-v="rain" aria-pressed="false">Rain</button><button type="button" data-v="snow" aria-pressed="false">Snow</button><button type="button" data-v="fog" aria-pressed="false">Fog</button></div></div>
+      <div class="group"><span>Art style</span><div class="seg" id="style"><button type="button" data-v="vector" aria-pressed="true">Vector</button><button type="button" data-v="pixel" aria-pressed="false">Pixel art</button><button type="button" data-v="paint" aria-pressed="false">Painterly</button></div></div>
+      <div class="group"><span>View</span><div class="seg" id="pov"><button type="button" data-v="stand" aria-pressed="true">Standing</button><button type="button" data-v="low" aria-pressed="false">Lying down</button><button type="button" data-v="high" aria-pressed="false">Hilltop</button><button type="button" data-v="top" aria-pressed="false">Top down</button><button type="button" data-v="pet" aria-pressed="false">Follow the resident</button></div></div>
+      <div class="group"><span>Frame rate</span><div class="seg" id="fps"><button type="button" data-v="30" aria-pressed="false">30</button><button type="button" data-v="60" aria-pressed="true">60</button><button type="button" data-v="0" aria-pressed="false">Display max</button></div><span class="perf" id="perf"></span></div>
+      <div class="group"><span>Tool</span><div class="seg" id="tool"><button type="button" data-v="hand" aria-pressed="true">Hand</button><button type="button" data-v="shears" aria-pressed="false">Shears</button><button type="button" data-v="water" id="tool-water" aria-pressed="false" disabled>Watering can (level 2)</button></div></div>
+    </div>
+    <div class="guide"><div><h3 id="g-name"></h3><span class="coord" id="g-coord"></span><p id="g-blurb"></p></div><div><span class="try">Only here</span><ul id="g-tries"></ul></div></div>
+    <p class="narr" id="narr" aria-live="polite"></p>
+    <div class="calm"><span class="try">Calm</span><div class="bar"><i id="s-calm"></i></div><span class="small muted" id="s-breaths">0 deep breaths</span></div>
+    <div class="hud" aria-live="off">
+      <div><b id="s-brush">0</b><span>blades brushed</span></div>
+      <div><b id="s-seen">0</b><span>species met</span></div>
+      <div><b id="s-trust">Stranger</b><span id="s-petname">meerkat</span></div>
+      <div><b id="s-streak">1 day</b><span>streak</span></div>
+      <div><b id="s-level">Seedling</b><span id="s-xp">level 1</span><div class="bar"><i id="s-bar"></i></div></div>
+    </div>
+    <div class="panels">
+      <div><span class="try">Quests in this region</span><ul class="quests" id="quests"></ul></div>
+      <div><span class="try">Field guide · <span id="fauna-n"></span></span><div class="chips" id="fauna"></div></div>
+    </div>
+    <div class="badges" id="badges"></div>
+  </div>
+  <p class="small muted col">In the real build the weather and time controls default to Live: your actual sky. This page cannot make network calls, so the sketch is manual only. Progress in the sketch is saved in this browser, so the streak is real: come back tomorrow.</p>
+</section>
+
+<section aria-labelledby="h-what">
+  <div class="col">
+    <h2 id="h-what">What we are building</h2>
+    <p>One simulation, written once in Rust, drawn two ways: on a canvas through WebAssembly, and in a terminal with half-block characters. Each editor gets a thin shell that hosts one of those renderers. Progress is shared, so the meerkat that trusts you in VS Code trusts you in Herdr.</p>
+  </div>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Where</th><th>What you see</th><th>How it runs</th><th>Shell language</th></tr></thead>
+      <tbody>
+        <tr><td><b>VS Code</b></td><td>A meadow view in the side bar or bottom panel, plus a status-bar streak</td><td>Webview loading the <code>.wasm</code> canvas renderer</td><td>TypeScript, about 300 lines</td></tr>
+        <tr><td><b>IntelliJ family</b></td><td>A tool window with the same meadow, plus a status-bar widget</td><td>JCEF browser panel loading the same web bundle</td><td>Kotlin, about 300 lines</td></tr>
+        <tr><td><b>Herdr</b></td><td>The terminal meadow in a pane, plus a native side panel for stats and weather</td><td><code>touchgrass</code> binary in a terminal pane; panel is a gpui-kit mod</td><td>JavaScript mod</td></tr>
+        <tr><td><b>Claude Code</b></td><td>A <code>/touch-grass</code> command, a nudge when you hit a usage limit or Claude is busy on a long task, and a streak in the status line</td><td>Plugin with a slash command and hooks that launch the meadow in whichever host you are in</td><td>Markdown, JSON and a small script</td></tr>
+        <tr><td><b>Any terminal</b></td><td>The terminal meadow, mouse-driven</td><td><code>touchgrass</code> binary on its own</td><td>None</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="note col">
+    <p><b>Why Herdr is different.</b> I read Herdr's mod manual before planning this. A mod describes native elements and every redraw repaints the whole window, so the manual forbids timer-driven animation. There is no canvas or webview to host WebAssembly. A grass field that redraws 30 times a second cannot be a mod. Herdr is a terminal app though, so the Rust terminal renderer fits it natively, and the mod does what mods are good at: a stats panel with a button that opens the meadow in a pane.</p>
+  </div>
+</section>
+
+<section aria-labelledby="h-claude">
+  <div class="col">
+    <h2 id="h-claude">The Claude Code plugin</h2>
+    <p>Waiting on Claude is the most natural moment there is to touch grass, so the plugin ties the two together. It is a thin layer: it never draws anything itself, it decides when to suggest a break and then opens the meadow you already have.</p>
+  </div>
+  <div class="grid">
+    <div class="card"><h3>/touch-grass</h3><p>Opens the meadow. In a VS Code or JetBrains terminal it reveals the editor's meadow view; in Herdr it splits a pane; in a plain terminal it starts <code>touchgrass</code> in a new window or tab. <code>/touch-grass stats</code> prints streak, level and today's breaks. <code>/touch-grass off</code> silences nudges for the session.</p></div>
+    <div class="card"><h3>When you hit a limit</h3><p>When a session or usage limit stops Claude, the plugin says so in plain words: time to touch grass, and when the limit resets if Claude Code reports it. By default it offers to open the meadow; one setting makes it open on its own. Time spent there during a limit counts as a break and earns bonus XP.</p></div>
+    <div class="card"><h3>While Claude works</h3><p>When a turn runs long, the status line grows a sprout: Claude is busy, go touch grass. When Claude finishes or needs you, the resident animal in the meadow holds up a sign and the status line says so, so stepping away costs you nothing.</p></div>
+    <div class="card"><h3>Status line</h3><p>An optional segment showing day streak and whether a break is due, in the same words the VS Code and IntelliJ status bars use.</p></div>
+  </div>
+  <div class="note col">
+    <p><b>To confirm before building this piece.</b> I have not yet checked which Claude Code hook events fire on a usage limit, what they report about the reset time, or whether a hook may open a window without asking. The plan above assumes a hook exists for that moment. The first task of this milestone is to read the current hooks reference and adjust: if no limit event exists, the nudge falls back to the status line, which polls nothing and reads only the shared state file.</p>
+  </div>
+</section>
+
+<section aria-labelledby="h-arch">
+  <div class="col"><h2 id="h-arch">Architecture</h2></div>
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 960 330" role="img" aria-label="One Rust core compiles to a WebAssembly canvas renderer used by VS Code and IntelliJ, and links into a terminal binary used by Herdr and any terminal. All four hosts read and write one shared state file.">
+        <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+        <g fill="none" stroke="currentColor" stroke-width="1.4">
+          <rect x="20" y="115" width="190" height="100" rx="10" style="stroke:var(--accent);stroke-width:2.5"/>
+          <rect x="300" y="50" width="170" height="70" rx="10"/>
+          <rect x="300" y="210" width="170" height="70" rx="10"/>
+          <rect x="560" y="20" width="200" height="54" rx="10"/>
+          <rect x="560" y="96" width="200" height="54" rx="10"/>
+          <rect x="560" y="186" width="200" height="54" rx="10"/>
+          <rect x="560" y="262" width="200" height="54" rx="10"/>
+          <rect x="830" y="130" width="112" height="70" rx="10" stroke-dasharray="5 4"/>
+          <path d="M210 150 L296 92" marker-end="url(#arr)"/>
+          <path d="M210 180 L296 238" marker-end="url(#arr)"/>
+          <path d="M470 75 L556 50" marker-end="url(#arr)"/>
+          <path d="M470 95 L556 120" marker-end="url(#arr)"/>
+          <path d="M470 235 L556 215" marker-end="url(#arr)"/>
+          <path d="M470 258 L556 286" marker-end="url(#arr)"/>
+          <path d="M760 47 L826 140" marker-start="url(#arr)" marker-end="url(#arr)" opacity=".55"/>
+          <path d="M760 123 L826 155" marker-start="url(#arr)" marker-end="url(#arr)" opacity=".55"/>
+          <path d="M760 213 L826 175" marker-start="url(#arr)" marker-end="url(#arr)" opacity=".55"/>
+          <path d="M760 289 L826 190" marker-start="url(#arr)" marker-end="url(#arr)" opacity=".55"/>
+        </g>
+        <g fill="currentColor" font-size="13">
+          <text x="115" y="152" text-anchor="middle" font-weight="700" font-size="15">grass-core</text>
+          <text x="115" y="173" text-anchor="middle">blades, wind, animals,</text>
+          <text x="115" y="191" text-anchor="middle">weather rules, XP</text>
+          <text x="385" y="80" text-anchor="middle" font-weight="700">grass-wasm</text>
+          <text x="385" y="100" text-anchor="middle">canvas renderer</text>
+          <text x="385" y="240" text-anchor="middle" font-weight="700">grass-tui</text>
+          <text x="385" y="260" text-anchor="middle">terminal renderer</text>
+          <text x="660" y="52" text-anchor="middle" font-weight="700">VS Code webview</text>
+          <text x="660" y="128" text-anchor="middle" font-weight="700">IntelliJ JCEF window</text>
+          <text x="660" y="218" text-anchor="middle" font-weight="700">Herdr pane + mod panel</text>
+          <text x="660" y="294" text-anchor="middle" font-weight="700">Any terminal</text>
+          <text x="886" y="160" text-anchor="middle" font-weight="700">state.json</text>
+          <text x="886" y="180" text-anchor="middle" font-size="12">shared progress</text>
+          <text x="238" y="108" font-size="12">compiles to</text>
+          <text x="238" y="232" font-size="12">links into</text>
+          <text x="490" y="52" font-size="12">loaded by</text>
+          <text x="490" y="218" font-size="12">runs in</text>
+          <text x="786" y="80" font-size="12">read / write</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption>The simulation exists once. The two renderers only draw what the core tells them, and the four hosts only carry pixels, input, files and network. Every host reads and writes the same state file, which is how progress follows you between editors.</figcaption>
+  </figure>
+  <div class="grid">
+    <div class="card"><h3>grass-core</h3><p>Pure Rust with no I/O and no clock of its own: the host passes in time, pointer events and weather. That makes it deterministic, so it can be tested with fixed seeds and snapshot frames.</p></div>
+    <div class="card"><h3>Hosts own the outside world</h3><p>Reading the state file, fetching weather and noticing editor activity happen in each shell, because each sandbox allows different things. The core only parses and decides.</p></div>
+    <div class="card"><h3>Idle means zero</h3><p>The loop stops when the view is hidden, the window loses focus or nothing has moved for a few seconds of calm weather. The prototype above already pauses when you scroll it off screen.</p></div>
+  </div>
+</section>
+
+<section aria-labelledby="h-world">
+  <div class="col">
+    <h2 id="h-world">The world</h2>
+    <p>Twelve regions across five continents in the sketch. Each region is a data file: grass palette, blade physics, skyline, flora, resident animal and wildlife roster. Adding a country is a pull request with one TOML file and a sprite sheet, not new code.</p>
+  </div>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Region</th><th>Grass and flora</th><th>Resident and how it reacts</th><th>Other wildlife</th><th>Only here</th></tr></thead>
+      <tbody>
+        <tr><td><b>Highveld, South Africa</b></td><td>Tall gold veld, rust-red seed heads, cosmos, red-hot pokers, aloes</td><td>Meerkat: snaps upright, dives, pops out of another burrow</td><td>Guinea fowl, scrub hare, springbok</td><td>Click the sky in rain to call lightning</td></tr>
+        <tr><td><b>Cape Peninsula, South Africa</b></td><td>Fynbos on sand: king proteas, ericas, pincushions, restios</td><td>Dassie: shrieks and bolts into the rocks</td><td>Sunbirds, Cape grey mongoose, bontebok</td><td>Click Table Mountain to lay the tablecloth cloud</td></tr>
+        <tr><td><b>Maasai Mara, Kenya</b></td><td>Red oat grass, acacias, aloes</td><td>Serval: pounces on your hand and on clippings</td><td>Lilac-breasted rollers, dik-dik, a wildebeest line</td><td>Click the giraffe and it bends down to look</td></tr>
+        <tr><td><b>Cotswolds, England</b></td><td>Dense pasture, buttercups, poppies, cow parsley, bluebells, dandelion clocks</td><td>Hedgehog: curls into a ball you can roll</td><td>Robins, rabbit, sheep, mushrooms in rain</td><td>Brush a dandelion clock to blow it</td></tr>
+        <tr><td><b>Scottish Highlands</b></td><td>Heather moor, thistles, bog cotton, bracken</td><td>Red squirrel: bounds off in three hops, then watches</td><td>Grouse, stoat, highland cows, a stag on the ridge</td><td>Click the loch and see what surfaces</td></tr>
+        <tr><td><b>South Iceland</b></td><td>Bright moss and lupins on black sand, lava rocks</td><td>Arctic fox: streaks away and circles back</td><td>Puffins, Icelandic horses, terns</td><td>Set off the geyser; aurora at night</td></tr>
+        <tr><td><b>Swiss Alps</b></td><td>Very short stiff turf, gentians, edelweiss, harebells, cotton grass</td><td>Marmot: whistles a warning, then dives</td><td>Choughs, mountain hare, an ibex on the ridge</td><td>Ring the cowbell; snow settles fastest here</td></tr>
+        <tr><td><b>Hokkaido, Japan</b></td><td>Lavender, lupins, silver pampas grass, ferns</td><td>Red fox: pounces on your hand and on clippings</td><td>Wagtails, Ezo squirrel, dancing cranes</td><td>Shake the cherry tree</td></tr>
+        <tr><td><b>Orkhon Valley, Mongolia</b></td><td>Feather-grass steppe, larkspur, edelweiss</td><td>Pika: squeaks, drops its flowers, dives</td><td>Larks, jerboa, a horse herd, an eagle</td><td>Click the ger and someone starts singing</td></tr>
+        <tr><td><b>Great Plains, USA</b></td><td>The tallest, loosest grass; sunflowers that face you, coneflowers, goldenrod, milkweed</td><td>Prairie dog: jump-yips, then drops down its burrow</td><td>Meadowlarks, jackrabbit, bison, a hawk</td><td>Spin the windmill; flick tumbleweeds in wind</td></tr>
+        <tr><td><b>Patagonia, Argentina</b></td><td>Pale tussock steppe that never stops moving, cushion plants</td><td>Armadillo: rolls into an armoured ball</td><td>Lapwings, mara, guanacos</td><td>Pick the circling condor out of the sky</td></tr>
+        <tr><td><b>Rottnest Island, Australia</b></td><td>Sparse tussocks in sand, pigface, samphire, shells</td><td>Quokka: scared of nothing, follows you from the start</td><td>Gulls, king’s skink, dolphins</td><td>Light the lighthouse; call a dolphin</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="grid">
+    <div class="card"><h3>How the resident reacts</h3><ul><li>Rush at it and each species does its own thing: dive, curl, pounce, yip or ignore you.</li><li>Click to pet; hold to scratch behind the ears.</li><li>Trust grows from Stranger to Curious, Friend, Companion. The petting reaction changes at each step: a flinch, a wiggle, a hop, a happy roll.</li><li>Hold still and a Curious animal creeps over to sniff. A Friend follows your hand. A Companion brings gifts.</li><li>Cut the grass beside it and it turns its back on you.</li><li>It sleeps at night and shelters under a leaf in rain.</li></ul></div>
+    <div class="card"><h3>Everything else alive</h3><ul><li>Butterflies flee a fast hand and land on a still one.</li><li>Ground birds scatter and come back when it is quiet.</li><li>Snails come out in rain and retract when touched.</li><li>Fireflies drift at night and part around your cursor; bats cross the moon.</li><li>Bees work the flowers, dragonflies hunt at dawn and dusk.</li><li>Grasshoppers spring out ahead of your hand; in rain they are frogs.</li><li>Ladybirds climb blades and fly off when you brush them. Cutting turns up beetles.</li><li>A shy visitor per region (hare, stoat, jerboa, skink) bolts if you rush and wanders back if you wait.</li><li>Flowers lose their petals when cut and regrow slower than grass.</li></ul></div>
+    <div class="card"><h3>Regions change the physics</h3><p>A region sets blade height, density, stiffness and seed-head ratio, so prairie rolls like water while alpine turf barely moves. It also sets the horizon height, soil, skyline, flora, wildlife, and one signature interaction that earns its passport stamp.</p></div>
+    <div class="card"><h3>Points of view</h3><p>Five ways to be in the same field. Standing is the default. Lying down puts you in the grass, with blades overhead and the animals at your scale. Hilltop looks down on the field so you can watch wind cross it. Top down is straight overhead: no horizon, grass as tufts, and the best view for drawing in it. In the sketch the animals are still drawn side-on in that view; the real build needs overhead sprites for them. Follow the resident keeps a close camera on the animal as it wanders. Later candidates: through the resident's own eyes, and a slow drifting bird view for idle screens.</p></div>
+    <div class="card"><h3>Time of day</h3><p>The sun position comes from your latitude, longitude and the clock, computed locally. Dawn, day, dusk and night blend continuously, so the field at 17:40 in December looks different from 17:40 in June.</p></div>
+    <div class="card"><h3>Weather</h3><p>Clear, cloud, wind, drizzle, rain, thunderstorm, snow and fog. Wind speed drives how hard the grass leans. Rain darkens the field and beads on blades. Snow settles and you brush it off.</p></div>
+  </div>
+  <div class="col">
+    <h3>Live sky: your real location and weather</h3>
+    <ul>
+      <li><b>Weather source:</b> Open-Meteo. It needs no API key or account and returns current conditions, wind, and sunrise and sunset for a pair of coordinates. Its free tier is for non-commercial use, which suits a private toy.</li>
+      <li><b>Location, default:</b> you type a city once. The city lookup also uses Open-Meteo, so one provider sees a city name and nothing else.</li>
+      <li><b>Location, opt-in:</b> "use my approximate location" asks an IP lookup service. That sends your IP address to a third party, so it is off until you turn it on.</li>
+      <li><b>What leaves the machine:</b> coordinates rounded to one decimal place (about 11 km), once every 30 minutes while a meadow is visible. Nothing else, ever. No telemetry.</li>
+      <li><b>Home and away:</b> Live mode shows your own sky over your home region. Travel mode lets you visit any region with its real current weather, or set the sky by hand.</li>
+      <li><b>Offline or blocked by a firewall:</b> time of day still works from the clock; weather falls back to a plausible seeded forecast for the region and season, and the view says so.</li>
+    </ul>
+  </div>
+</section>
+
+<section aria-labelledby="h-game">
+  <div class="col">
+    <h2 id="h-game">Gamification</h2>
+    <p>The tone is cosy. Nothing decays, nothing punishes a missed day, and no number is uploaded anywhere.</p>
+  </div>
+  <div class="grid">
+    <div class="card"><h3>Tools and a garden</h3><p>Hand, shears and a watering can, unlocked by level. Pressed grass holds its shape so you can draw in it. Watering thickens the grass and grows flowers, which stay. Later tools: seed packets earned from gifts, a rake, a mower that leaves stripes.</p></div>
+    <div class="card"><h3>Animals read your tool</h3><p>What you hold changes how everything behaves. With shears out, shy residents back away and will not be petted, hunters crouch and wait for clippings, birds and visitors leave sooner. With the watering can, birds come to bathe in the spray, a resident that knows you wanders over hoping for a drink, foxes and quokkas play in it, hedgehogs curl up, and the rest shake dry and sulk.</p></div>
+    <div class="card"><h3>Calm meter</h3><p>Slow, steady movement fills it; thrashing drains it. A full meter is one deep breath: a reward, a count for the day, and the whole field shivers. It is the one mechanic that rewards doing less.</p></div>
+    <div class="card"><h3>Region quests and mastery</h3><p>Five quests per region: brush, meet species, earn trust, earn the stamp, grow flowers. Finish all five to master the region and turn its stamp gold. Daily quests rotate on top of these.</p></div>
+    <div class="card"><h3>Field guide</h3><p>A roster per region with unmet species shown as question marks. Around 15 entries a region, many tied to weather or time: the snail needs rain, fireflies need night. Real weather becomes the reason to look.</p></div>
+    <div class="card"><h3>Rare moments</h3><p>A shooting star you can catch, a rainbow when rain clears, a four-leaf clover in the clippings, the aurora, a butterfly landing on a still hand. Each is a badge and a small XP bump.</p></div>
+    <div class="card"><h3>Friendship</h3><p>Each resident moves from Stranger to Curious, Friend, Companion, with a different petting reaction at each step. Friends follow your hand. Companions bring gifts.</p></div>
+    <div class="card"><h3>Metrics</h3><p>Blades brushed and cut, minutes in the grass, deep breaths, species met, flowers grown, longest coding stretch without a visit, and a weekly recap card you can copy as an image.</p></div>
+    <div class="card"><h3>Streaks and levels</h3><p>One 60-second visit keeps the day streak. Nothing decays if you miss a day. Six ranks from Seedling to Old Growth unlock tools and cosmetics, never regions.</p></div>
+    <div class="card"><h3>Break nudges</h3><p>The VS Code and IntelliJ shells notice continuous typing. After 50 minutes the status bar grows a sprout that says it is time. Taking the break earns bonus XP. One setting turns nudges off.</p></div>
+  </div>
+</section>
+
+<section aria-labelledby="h-light">
+  <div class="col">
+    <h2 id="h-light">Lightweight, and how we hold it to that</h2>
+    <p>These are targets I am proposing, not measurements. CI fails the build when an artefact goes over its budget, so the numbers cannot drift quietly.</p>
+  </div>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Budget</th><th>Target</th><th>How</th></tr></thead>
+      <tbody>
+        <tr><td>WebAssembly module, gzipped</td><td class="num">under 250 KB</td><td>No game engine. Plain Canvas 2D calls through <code>web-sys</code>, <code>opt-level = "z"</code>, LTO, <code>wasm-opt</code></td></tr>
+        <tr><td>VS Code package</td><td class="num">under 1 MB</td><td>No npm runtime dependencies; sprites as one small atlas</td></tr>
+        <tr><td>Terminal binary</td><td class="num">under 3 MB</td><td><code>crossterm</code> and a hand-rolled half-block renderer; a small HTTP client for weather</td></tr>
+        <tr><td>CPU while hidden or idle</td><td class="num">0%</td><td>Loop stops on hide, blur and stillness</td></tr>
+        <tr><td>Frame rate</td><td class="num">60 by default, user-set</td><td>Setting: 30, 60 or display maximum. GPU-drawn where the machine has one; detail drops automatically before the frame rate does</td></tr>
+        <tr><td>CPU while visible</td><td class="num">to be measured</td><td>Budget set per host in M2 once there is a real renderer to profile; 30 fps mode is the low-power option</td></tr>
+        <tr><td>Memory</td><td class="num">under 30 MB</td><td>Fixed-size blade and particle pools, no per-frame allocation</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="col">
+    <h3>Frame rate: what the setting can and cannot do</h3>
+    <p>The setting is <code>frameRate: 30 | 60 | "display"</code>. Whether "60 or higher" is achievable depends on the host, so each one gets its own honest ceiling.</p>
+  </div>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Host</th><th>Does the setting apply?</th><th>Ceiling</th></tr></thead>
+      <tbody>
+        <tr><td><b>This prototype</b></td><td>Yes. It is live above: try the three options and watch the readout</td><td>Your display's refresh rate. A browser never draws faster than the screen, so "Display max" means 60 on a 60 Hz panel and 120 or 144 on a faster one</td></tr>
+        <tr><td><b>VS Code</b></td><td>Yes. The webview is Chromium and paces frames the same way</td><td>Display refresh rate while the view is visible; paused when hidden</td></tr>
+        <tr><td><b>IntelliJ family</b></td><td>Probably, with a lower ceiling. To verify in M5</td><td>JCEF can run in an off-screen mode whose frame rate is set by the IDE, and I believe that tops out at 60. I have not confirmed which mode current IDEs use, so above 60 may not be reachable here</td></tr>
+        <tr><td><b>Terminal and Herdr pane</b></td><td>As a cap, yes</td><td>Set by the terminal, not by us. 30 is the safe default; 60 is realistic in GPU terminals; above 60 has no benefit. M1 measures what Herdr's terminal sustains</td></tr>
+        <tr><td><b>Herdr mod panel, Claude Code plugin</b></td><td>No</td><td>Neither draws frames. The panel repaints only when its numbers change</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="col">
+    <h3>How it stays smooth</h3>
+    <ul>
+      <li><b>Detail scales before frame rate does.</b> Every blade carries a random detail rank. If frames run slow for a second, the lowest-ranked blades stop being simulated and drawn, down to 60%, then render resolution drops. When there is headroom it climbs back. The readout shows the current level.</li>
+      <li><b>Far rows update at half rate</b> when running at 50 fps or more, where the eye cannot tell.</li>
+      <li><b>The GPU draws the grass when there is one.</b> I profiled the first version in a real browser: it managed about 24 frames a second, and with grass and flowers switched off it ran at the display's full 120. Canvas 2D was the limit, at roughly 3 microseconds per shape with over 6,000 shapes a frame. Every blade and flower is now a small pre-rendered image drawn by WebGL in one call per layer. On the same machine that measured 119 frames a second with all 3,268 blades at full detail, and 2 ms of script per frame.</li>
+      <li><b>It checks the machine and picks a renderer.</b> At start-up the page asks for a WebGL context. If the machine has none, or the context is lost later, it falls back to drawing the same images with Canvas 2D and lets adaptive detail hold the frame rate. The readout shows which one you got.</li>
+      <li><b>Nothing is rebuilt per frame.</b> Colours and gradients are computed once per region, time and weather change, then reused.</li>
+      <li><b>Region switches cost two or three frames.</b> A switch rebuilds the field and re-renders the sprite sheet once, 22 to 34 ms measured, behind the fade. The Rust build should spread that over frames or do it off the main thread.</li>
+      <li><b>The sprite sheet is rendered on the CPU, on purpose.</b> Rendering it on the GPU crashed the browser's graphics process on this laptop for two regions (Swiss Alps and South Iceland). CPU rendering for that one step removed the crash. The real build needs a GPU-loss recovery path and a test for it; the prototype falls back to canvas if the GPU goes away.
+      <li><b>Physics is time-based,</b> so grass moves at the same speed at 30, 60 or 144 frames a second.</li>
+    </ul>
+    <p>The Rust build keeps all of these and makes renderer choice explicit, with a <code>renderer: auto | gpu | software</code> setting that defaults to auto:</p>
+    <ul>
+      <li><b>VS Code and the browser build:</b> WebGL2 first, then WebGL, then Canvas 2D. If the browser reports that its WebGL is software-emulated, auto treats that as no GPU.</li>
+      <li><b>IntelliJ:</b> the same order. Whether its embedded browser has GPU acceleration depends on how the IDE runs it, which I have not verified, so M5 measures it and the fallback covers it.</li>
+      <li><b>Terminal and Herdr pane:</b> there is no GPU to ask for, so it detects what the terminal can show instead: true colour with half-blocks first, then 256 colours, then plain characters, and it lowers its frame rate if the terminal cannot keep up.</li>
+      <li><b>Every host</b> writes the renderer it chose and its measured frame rate into <code>touchgrass doctor</code> output, so a slow machine can be diagnosed from one paste.</li>
+    </ul>
+  </div>
+  <p class="col">Windows, macOS and Linux all get the same code. The WebAssembly path is identical everywhere by construction. The terminal binary is built natively for Windows x64, macOS Apple silicon, macOS Intel and Linux x64.</p>
+</section>
+
+<section aria-labelledby="h-repo">
+  <div class="col">
+    <h2 id="h-repo">Repository and pipelines</h2>
+    <p>One private GitHub repository holding a Cargo workspace and the three shells.</p>
+  </div>
+<pre>touch-grass/
+  crates/
+    grass-core/        simulation, animals, weather rules, progression (no I/O)
+    grass-wasm/        Canvas 2D renderer, wasm-bindgen exports
+    grass-tui/         terminal renderer, the `touchgrass` binary
+  regions/             one TOML per region + sprite atlases
+  web/                 tiny HTML host page shared by VS Code and IntelliJ
+  editors/
+    vscode/            TypeScript extension
+    intellij/          Kotlin plugin (Gradle)
+    herdr/             gpui-kit mod: stats panel + open-meadow button
+    claude-code/       plugin: /touch-grass command, limit and long-task hooks, status line
+  .github/workflows/   ci.yml, release.yml, audit.yml
+  deny.toml  rust-toolchain.toml  release-please-config.json</pre>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Pipeline</th><th>Runs on</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><b>ci · rust</b></td><td>Every pull request, Linux</td><td><code>cargo fmt --check</code>, <code>clippy -D warnings</code>, unit tests, seeded snapshot tests of the simulation</td></tr>
+        <tr><td><b>ci · cross-platform</b></td><td>Pushes to <code>main</code>; Windows and macOS</td><td>Builds and tests the terminal binary natively. Kept off pull requests because those runners cost more minutes on a private repository</td></tr>
+        <tr><td><b>ci · wasm</b></td><td>Every pull request</td><td>Builds the module, runs <code>wasm-opt</code>, fails if it exceeds the size budget</td></tr>
+        <tr><td><b>ci · vscode</b></td><td>Every pull request</td><td>Lint, type check, extension tests in headless VS Code, <code>vsce package</code>, uploads the <code>.vsix</code></td></tr>
+        <tr><td><b>ci · intellij</b></td><td>Every pull request</td><td>Gradle <code>buildPlugin</code> and <code>verifyPlugin</code> against current IDE versions</td></tr>
+        <tr><td><b>ci · herdr</b></td><td>Every pull request</td><td>Syntax and type check against the Herdr <code>.d.ts</code> files, zips the mod. <code>herdr-app check</code> stays a local step since Herdr is not on the runners</td></tr>
+        <tr><td><b>ci · claude plugin</b></td><td>Every pull request</td><td>Validates the plugin manifest and hook configuration, lints the launcher script, and runs it against a fake <code>touchgrass</code> on Linux, Windows and macOS shells</td></tr>
+        <tr><td><b>ci · pr title</b></td><td>Every pull request</td><td>Enforces conventional commit titles, because releases are cut from them</td></tr>
+        <tr><td><b>audit</b></td><td>Weekly and on dependency changes</td><td><code>cargo deny</code> for licences and advisories, <code>npm audit</code>, Dependabot for Cargo, npm, Gradle and Actions</td></tr>
+        <tr><td><b>release</b></td><td>Merge of the release pull request</td><td>release-please bumps the version and changelog, then one job matrix builds four binaries, the <code>.vsix</code>, the IntelliJ zip, the Herdr mod zip and the Claude Code plugin, with checksums, onto a GitHub Release</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="col">Installing from a private repository: VS Code takes the <code>.vsix</code> through "Install from VSIX", IntelliJ takes the zip through "Install Plugin from Disk", and a short install script drops the binary on your path and the mod into Herdr's mods folder. Public marketplaces can come later if you open it up.</p>
+</section>
+
+<section aria-labelledby="h-steps">
+  <div class="col"><h2 id="h-steps">Build order</h2><p>Each step ends with something you can use.</p></div>
+  <ol class="steps">
+    <li><span class="m">M0</span><div><b>Repository and pipelines</b><p>Private repo, workspace skeleton, every CI job green on a hello-world, release pipeline producing empty artefacts.</p></div></li>
+    <li><span class="m">M1</span><div><b>Grass in the terminal</b><p>Core simulation plus <code>touchgrass</code>: brushing, cutting, regrowth, wind, manual time and weather, one animal. Usable in Herdr the same day. Includes a short spike to confirm mouse-motion reporting in Herdr, VS Code and JetBrains terminals.</p></div></li>
+    <li><span class="m">M2</span><div><b>Grass in VS Code</b><p>WebAssembly renderer and the extension. This is where the look gets tuned: blade shape, lighting, particles.</p></div></li>
+    <li><span class="m">M3</span><div><b>The world</b><p>Twelve regions, the full animal behaviours and wildlife rosters, live weather and location with the privacy defaults above.</p></div></li>
+    <li><span class="m">M4</span><div><b>The game</b><p>Shared state file, tools, calm meter, quests and mastery, XP, friendship, field guide, passport, badges, break nudges.</p></div></li>
+    <li><span class="m">M5</span><div><b>IntelliJ, the Herdr panel and the Claude Code plugin</b><p>JCEF tool window reusing the web bundle; Herdr mod with stats, weather and the open-meadow button; Claude Code plugin with <code>/touch-grass</code>, the limit nudge and the status line, after confirming the hook events.</p></div></li>
+    <li><span class="m">M6</span><div><b>Polish</b><p>Sound (off by default), install script, weekly recap card, first tagged release.</p></div></li>
+  </ol>
+</section>
+
+<section aria-labelledby="h-risk">
+  <div class="col">
+    <h2 id="h-risk">Risks worth knowing now</h2>
+    <ul>
+      <li><b>Unsigned binaries.</b> Windows SmartScreen and macOS Gatekeeper warn on unsigned executables, and a managed work laptop may block them outright. The VS Code and IntelliJ paths avoid this since WebAssembly is not an executable. Signing costs money and is out of scope unless you want it.</li>
+      <li><b>Terminal mouse tracking.</b> The terminal meadow needs the terminal to report mouse movement, not only clicks. Most do. M1 checks Herdr before anything depends on it. Fallback: brush with arrow keys and drag.</li>
+      <li><b>JCEF.</b> Standard JetBrains IDEs bundle it, but some custom runtimes do not. The plugin will say so plainly and point to the terminal meadow.</li>
+      <li><b>Herdr's mod API is young.</b> The mod is the thinnest piece on purpose, so an API change costs an afternoon.</li>
+      <li><b>Network at work.</b> A corporate proxy may block the weather call. The offline fallback covers it.</li>
+    </ul>
+  </div>
+</section>
+
+<section aria-labelledby="h-decide">
+  <div class="col decide">
+    <h2 id="h-decide">Decisions I need from you</h2>
+    <ol>
+      <li><b>Where the repo lives and its name.</b> I suggest <code>touch-grass</code> under your personal GitHub account, private. Since this is a personal project, say if it should sit somewhere other than the account this laptop's <code>gh</code> is signed in to.</li>
+      <li><b>Herdr approach.</b> Terminal meadow plus stats panel, as planned above. The alternative is a native-only mod with a few dozen swaying blades and no real physics. I recommend the terminal meadow.</li>
+      <li><b>Look.</b> Soft vector blades like the sketch, or chunky pixel art. Pixel art maps more faithfully onto terminal half-blocks, so the two renderers would match more closely. I lean pixel art for the animals and vector for the grass.</li>
+      <li><b>Location default.</b> Typed city, with IP lookup as an opt-in. Say if you would prefer automatic from the start.</li>
+      <li><b>Claude Code nudge.</b> When a limit hits, offer to open the meadow, or open it without asking. I recommend offering, since a window that opens itself gets uninstalled.</li>
+      <li><b>Scope of v1.</b> All of M0 to M6, or stop at M2 and play with it before deciding the rest.</li>
+    </ol>
+  </div>
+</section>
+
+</main>
+
+<script src="meadow.js"></script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  lint:
+    name: format and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS minutes cost ten times as much on a private repo, so pull requests skip it and
+        # main (and manual runs) cover it.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest","windows-latest","macos-latest"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --locked
+      - name: Smoke test the terminal app
+        shell: bash
+        run: |
+          cargo run --locked --quiet -p grass-tui -- version
+          cargo run --locked --quiet -p grass-tui -- regions
+          COLUMNS=100 LINES=28 cargo run --locked --quiet -p grass-tui -- preview plains storm
+
+  wasm:
+    name: webassembly build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build -p grass-wasm --target wasm32-unknown-unknown --release --locked
+      - name: Report the size
+        run: |
+          size=$(stat -c %s target/wasm32-unknown-unknown/release/grass_wasm.wasm)
+          echo "grass_wasm.wasm: ${size} bytes" | tee -a "$GITHUB_STEP_SUMMARY"

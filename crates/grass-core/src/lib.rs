@@ -1,0 +1,18 @@
+//! Touch Grass simulation core.
+//!
+//! Pure logic: no I/O, no clock, no rendering. A host (the WebAssembly view or the terminal app)
+//! feeds it elapsed time and pointer input, then reads the blades back and draws them.
+
+pub mod blade;
+pub mod field;
+pub mod progress;
+pub mod region;
+pub mod rng;
+
+pub use blade::Blade;
+pub use field::{Field, Pointer, StepEvents, Tool, Weather, Wind};
+pub use progress::{Progress, Trust};
+pub use region::{REGIONS, Region, RegionId, Startle};
+
+/// The crate version, shown by every host's "doctor" output.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");

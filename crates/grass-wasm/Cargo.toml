@@ -1,0 +1,18 @@
+[package]
+name = "grass-wasm"
+description = "Touch Grass core compiled to WebAssembly for the VS Code and IntelliJ views."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+grass-core.workspace = true
+wasm-bindgen.workspace = true
+
+# Not the workspace lints: wasm-bindgen generates unsafe glue, which the workspace forbids.
+[lints.clippy]
+all = { level = "warn", priority = -1 }
