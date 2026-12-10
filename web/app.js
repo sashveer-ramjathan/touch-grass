@@ -9,6 +9,7 @@ import * as host from './host.js';
 import { TIMES, WEATHERS, palette, timeNow } from './look.js';
 import { REFRESH_MS, fetchSky, findPlaces, locate, minutesNow, sunIsUp } from './sky.js';
 import { SoftRenderer } from './soft.js';
+import { Sound } from './sound.js';
 import { buildUi } from './ui.js';
 import { Air } from './weather.js';
 
@@ -94,7 +95,10 @@ export async function start(root) {
     city: typeof saved.city === 'string' && saved.city ? saved.city : settings.city,
     /** The place picked from the suggestions for that city, if one was. */
     place: typeof saved.city === 'string' && saved.city && isPlace(saved.place) ? saved.place : null,
+    /** Off unless the player turned it on. */
+    sound: saved.sound === true,
   };
+  const sound = new Sound();
   /** @type {import('./sky.js').Sky | undefined} */
   let sky;
   let askingSky = false;
@@ -157,8 +161,18 @@ export async function start(root) {
       else ui.guide.show(JSON.parse(game.guideJson()), view.region, JSON.parse(game.recapJson(today())));
     },
     saveImage: host.saveImage,
+    sound() {
+      view.sound = !view.sound;
+      sound.set(view.sound);
+      ui.setSound(view.sound);
+      host.saveView(view);
+    },
   };
   const ui = buildUi(root, regions, on);
+  // Sound left on last time starts again at the first click or key press: a browser lets a page
+  // make sound only once the player has touched it.
+  sound.on = view.sound;
+  ui.setSound(view.sound);
   const air = new Air(ui.air);
 
   /** @type {GlRenderer | SoftRenderer} */
@@ -172,6 +186,7 @@ export async function start(root) {
   let frontStart = 0;
   let pal = palette(regions[0], 'day', 'clear');
   let shownTime = 'day';
+  let shownWeather = 'breeze';
   let shownFalling = '';
   let skyFailedAt = 0;
 
@@ -250,6 +265,7 @@ export async function start(root) {
   function applyAir() {
     const now = currentAir();
     shownTime = now.time;
+    shownWeather = now.weather;
     pal = palette(region(), now.time, now.weather);
     meadow?.setWeather(now.weather);
     meadow?.setTime(now.time);
@@ -309,6 +325,7 @@ export async function start(root) {
   ui.air.addEventListener('pointermove', track);
   ui.air.addEventListener('pointerdown', (event) => {
     ui.stage.focus({ preventScroll: true });
+    sound.wake();
     ui.air.setPointerCapture(event.pointerId);
     track(event);
     pointer.down = true;
@@ -327,6 +344,7 @@ export async function start(root) {
 
   ui.stage.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    sound.wake();
     const after = (/** @type {readonly string[]} */ list, /** @type {string} */ current, step = 1) =>
       list[(list.indexOf(current) + step + list.length) % list.length];
     const key = event.key.toLowerCase();
@@ -338,6 +356,7 @@ export async function start(root) {
     else if (key === 't') on.time(after(['auto', ...TIMES], view.time));
     else if (key === 'd') on.wind();
     else if (key === 'g') on.guide();
+    else if (key === 'm') on.sound();
     else return;
     event.preventDefault();
   });
@@ -401,6 +420,11 @@ export async function start(root) {
     if (startled) ui.say(`You startled the ${region().resident}. Slower next time`);
     else if (pets) ui.say(`The ${region().resident} likes that`);
     if (level) ui.setTool(view.tool, game.waterUnlocked());
+    sound.air(shownWeather, meadow.wind());
+    sound.brush(pointer.inside ? brushed : 0);
+    if (cut) sound.snip();
+    if (watered) sound.drip();
+    if (pets) sound.purr();
     // A minute in the grass while Claude is at its limit is the break the limit is good for.
     let paid = false;
     if (limit && pointer.inside) {
@@ -415,6 +439,7 @@ export async function start(root) {
       /** @type {string[]} */
       const lines = JSON.parse(game.takeNews());
       for (const line of lines) ui.say(line);
+      if (lines.length) sound.chime();
     }
 
     const blades = meadow.blades();

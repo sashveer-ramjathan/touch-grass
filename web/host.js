@@ -19,6 +19,7 @@
  * @property {string} [tool]
  * @property {string} [city]
  * @property {import('./sky.js').Place | null} [place]
+ * @property {boolean} [sound]
  */
 
 /** @type {{ postMessage(message: unknown): void, getState(): unknown, setState(state: unknown): void } | null} */

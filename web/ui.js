@@ -14,6 +14,7 @@ import { TIMES, WEATHERS } from './look.js';
  * @property {(slug: string) => void} tool
  * @property {() => void} wind               Turn the wind around.
  * @property {() => void} guide              Open or close the field guide.
+ * @property {() => void} sound              Turn sound on or off.
  * @property {() => void} locate             Guess the city from the player's IP address.
  * @property {(name: string, dataUrl: string) => Promise<string> | string} saveImage
  *   Save a picture (the recap card), and say in a few words what happened.
@@ -255,6 +256,11 @@ export function buildUi(root, regions, on) {
   guideButton.title = 'Field guide: your week, quests, regions and badges (G)';
   guideButton.addEventListener('click', on.guide);
   const guide = buildGuide(stage, on.region, on.saveImage);
+  const soundButton = el('button', 'tg-tool', 'Sound: off');
+  soundButton.type = 'button';
+  soundButton.title = 'Wind, rain and the rustle of the grass (M)';
+  soundButton.setAttribute('aria-pressed', 'false');
+  soundButton.addEventListener('click', on.sound);
 
   const stats = el('div', 'tg-stats');
   const level = el('span', 'tg-level', 'Lv 1');
@@ -273,7 +279,7 @@ export function buildUi(root, regions, on) {
   const friend = el('span', 'tg-friend');
   stats.append(level, meter, calmLabel, calm, streak, friend);
 
-  bar.append(tools, region, weather, cityBox, time, wind, guideButton, stats);
+  bar.append(tools, region, weather, cityBox, time, wind, guideButton, soundButton, stats);
   root.append(stage, bar);
 
   let toastTimer = 0;
@@ -358,6 +364,11 @@ export function buildUi(root, regions, on) {
       calm.setAttribute('aria-valuenow', String(full));
       const breaths = s.breaths === 1 ? '1 deep breath' : `${s.breaths} deep breaths`;
       calm.title = calmLabel.title = `Move slowly through the grass to fill it. ${breaths} so far`;
+    },
+    /** @param {boolean} on */
+    setSound(on) {
+      soundButton.textContent = on ? 'Sound: on' : 'Sound: off';
+      soundButton.setAttribute('aria-pressed', String(on));
     },
     /** Shows that the city is being looked up, so the button is not pressed twice. @param {boolean} busy */
     setLocating(busy) {
