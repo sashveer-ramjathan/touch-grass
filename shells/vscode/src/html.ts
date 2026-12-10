@@ -1,5 +1,6 @@
-// The page a webview shows. It loads the shared web bundle from the extension's media folder and
-// nothing else: the content security policy allows no network, no inline script and no other origin.
+// The page a webview shows. It loads the shared web bundle from the extension's media folder. The
+// content security policy allows no inline script and no other origin, except the weather service
+// that live weather asks.
 
 export interface PageSources {
   /** The webview's own origin, as VS Code gives it (`webview.cspSource`). */
@@ -8,13 +9,16 @@ export interface PageSources {
   scriptUri: string;
 }
 
+/** The only places the page may reach on the network: Open-Meteo, for live weather (web/sky.js). */
+export const WEATHER_HOSTS = ['https://api.open-meteo.com', 'https://geocoding-api.open-meteo.com'];
+
 /** What a webview may load. `wasm-unsafe-eval` is what lets the WebAssembly core be compiled. */
 export function contentSecurityPolicy(cspSource: string): string {
   return [
     "default-src 'none'",
     `style-src ${cspSource}`,
     `script-src ${cspSource} 'wasm-unsafe-eval'`,
-    `connect-src ${cspSource}`,
+    `connect-src ${cspSource} ${WEATHER_HOSTS.join(' ')}`,
     `img-src ${cspSource} data:`,
   ].join('; ');
 }

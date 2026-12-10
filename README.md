@@ -58,7 +58,12 @@ code --install-extension touch-grass.vsix
 **Touch Grass: Open the Meadow** in the command palette opens it as a tab; the **Touch Grass** tab in
 the bottom panel keeps a small one next to the terminal. Settings (`touchGrass.*`) choose 30 or 60
 frames a second or the display's rate, the GPU or software drawing, and the region. If the machine
-cannot keep up, the meadow thins its grass instead of dropping frames. Every CI run on `main`
+cannot keep up, the meadow thins its grass instead of dropping frames.
+
+Choose **Live weather** in the weather picker and type a city, and the meadow shows the real
+weather, wind direction and time of day there, refreshed every quarter of an hour. The city's name
+goes to [Open-Meteo](https://open-meteo.com) (no account or key) and nothing else does; until a city
+is set the meadow makes no network requests. Weather data by Open-Meteo.com. Every CI run on `main`
 attaches the built `touch-grass.vsix`. See [shells/vscode](shells/vscode/README.md).
 
 To try the page in a browser, serve `web/` with any static file server and open `index.html`
@@ -111,7 +116,7 @@ may refuse to run them.
 - [x] **M0 Repository and pipelines:** private repo, workspace, CI on Linux, Windows and macOS, release pipeline.
 - [ ] **M1 Grass in the terminal:** live `touchgrass` with brushing, cutting, regrowth, wind, weather and one animal (done); checking mouse-motion reporting inside Herdr, VS Code and JetBrains terminals (to do).
 - [ ] **M2 Grass in VS Code:** GPU renderer on the WebAssembly core, software fallback, the extension with settings, shared progress and a status bar item (done, checked in a browser under the webview's security policy); trying the packaged extension inside VS Code itself (to do).
-- [ ] **M3 The world:** twelve regions, animal behaviour, live weather and location.
+- [ ] **M3 The world:** twelve regions and their animals' behaviour, live weather for a typed city in the VS Code view (done); live weather in the terminal app, and the opt-in lookup of your city from your IP address (to do).
 - [ ] **M4 The game:** shared state file, tools, calm meter, quests, XP, friendship, field guide, badges.
 - [ ] **M5 IntelliJ, the Herdr panel and the Claude Code plugin.**
 - [ ] **M6 Polish:** sound, install script, weekly recap, first tagged release.

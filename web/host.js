@@ -8,6 +8,7 @@
  * @property {'auto' | 'gpu' | 'software'} renderer
  * @property {string} region      A region slug, or '' to reopen the last one.
  * @property {boolean} showStats  Show the renderer and frame-rate readout.
+ * @property {string} city        The city whose real weather "live" shows, or ''.
  */
 
 /**
@@ -16,6 +17,7 @@
  * @property {string} [weather]
  * @property {string} [time]
  * @property {string} [tool]
+ * @property {string} [city]
  */
 
 /** @type {{ postMessage(message: unknown): void, getState(): unknown, setState(state: unknown): void } | null} */
@@ -26,7 +28,7 @@ const PROGRESS_KEY = 'touch-grass-progress';
 const VIEW_KEY = 'touch-grass-view';
 
 /** @type {Settings} */
-const DEFAULTS = { frameRate: 60, renderer: 'auto', region: '', showStats: !vscode };
+const DEFAULTS = { frameRate: 60, renderer: 'auto', region: '', showStats: !vscode, city: '' };
 
 /** @param {unknown} raw @returns {Settings} */
 export function readSettings(raw) {
@@ -38,6 +40,7 @@ export function readSettings(raw) {
     renderer: renderer === 'gpu' || renderer === 'software' ? renderer : 'auto',
     region: typeof given.region === 'string' ? given.region : '',
     showStats: typeof given.showStats === 'boolean' ? given.showStats : DEFAULTS.showStats,
+    city: typeof given.city === 'string' ? given.city.trim().slice(0, 80) : '',
   };
 }
 

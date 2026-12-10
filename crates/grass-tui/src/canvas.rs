@@ -27,34 +27,7 @@ impl Rgb {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum TimeOfDay {
-    Dawn,
-    #[default]
-    Day,
-    Dusk,
-    Night,
-}
-
-impl TimeOfDay {
-    pub fn next(self) -> TimeOfDay {
-        match self {
-            TimeOfDay::Dawn => TimeOfDay::Day,
-            TimeOfDay::Day => TimeOfDay::Dusk,
-            TimeOfDay::Dusk => TimeOfDay::Night,
-            TimeOfDay::Night => TimeOfDay::Dawn,
-        }
-    }
-
-    pub fn slug(self) -> &'static str {
-        match self {
-            TimeOfDay::Dawn => "dawn",
-            TimeOfDay::Day => "day",
-            TimeOfDay::Dusk => "dusk",
-            TimeOfDay::Night => "night",
-        }
-    }
-}
+pub use grass_core::TimeOfDay;
 
 /// How to draw: the light, and whether the terminal can show braille and block characters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

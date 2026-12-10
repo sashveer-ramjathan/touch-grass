@@ -2,11 +2,12 @@
 // The meadow in a page. The Rust core (WebAssembly) simulates; this module feeds it time and the
 // pointer, hands its blades to a renderer, and keeps the controls and the saved progress in step.
 
-import init, { Game, Meadow, regionsJson } from './pkg/grass_wasm.js';
+import init, { Game, Meadow, liveSky, regionsJson } from './pkg/grass_wasm.js';
 import { SPRITE, drawCritter } from './critter.js';
 import { GlRenderer } from './gl.js';
 import * as host from './host.js';
 import { TIMES, WEATHERS, palette, timeNow } from './look.js';
+import { REFRESH_MS, fetchSky, minutesNow, sunIsUp } from './sky.js';
 import { SoftRenderer } from './soft.js';
 import { buildUi } from './ui.js';
 import { Air } from './weather.js';
@@ -48,6 +49,7 @@ export async function start(root) {
     settings = next;
     if (next.renderer !== before.renderer) chooseRenderer();
     if (next.region && next.region !== before.region) on.region(next.region);
+    if (next.city !== before.city) on.city(next.city);
   });
   settings = connected.settings;
   const game = new Game(connected.progress);
@@ -56,11 +58,16 @@ export async function start(root) {
   const saved = host.loadView();
   const view = {
     region: [settings.region, saved.region, game.lastRegion(), regions[0].slug].find((slug) => slug && bySlug.has(slug)) ?? regions[0].slug,
-    weather: WEATHERS.includes(/** @type {any} */ (saved.weather)) ? /** @type {string} */ (saved.weather) : 'breeze',
+    weather: saved.weather === 'live' || WEATHERS.includes(/** @type {any} */ (saved.weather)) ? /** @type {string} */ (saved.weather) : 'breeze',
     time: TIMES.includes(/** @type {any} */ (saved.time)) ? /** @type {string} */ (saved.time) : 'auto',
     tool: saved.tool === 'shears' || (saved.tool === 'water' && game.waterUnlocked()) ? saved.tool : 'hand',
     windDir: 1,
+    /** The city whose real weather "live" shows. */
+    city: typeof saved.city === 'string' && saved.city ? saved.city : settings.city,
   };
+  /** @type {import('./sky.js').Sky | undefined} */
+  let sky;
+  let askingSky = false;
 
   /** @type {import('./ui.js').Handlers} */
   const on = {
@@ -74,6 +81,16 @@ export async function start(root) {
     weather(slug) {
       view.weather = slug;
       applyAir();
+      if (slug !== 'live') return;
+      if (!view.city) ui.askCity();
+      else if (!sky || sky.city !== view.city) void lookUp();
+      else ui.say(describe(sky));
+    },
+    city(name) {
+      view.city = name.trim().slice(0, 80);
+      sky = undefined;
+      applyAir();
+      if (view.weather === 'live' && view.city) void lookUp();
     },
     time(slug) {
       view.time = slug;
@@ -107,6 +124,8 @@ export async function start(root) {
   let frontStart = 0;
   let pal = palette(regions[0], 'day', 'clear');
   let shownTime = 'day';
+  let shownFalling = '';
+  let skyFailedAt = 0;
 
   const sprite = document.createElement('canvas');
   const spriteCtx = /** @type {CanvasRenderingContext2D} */ (sprite.getContext('2d', { willReadFrequently: true }));
@@ -164,15 +183,61 @@ export async function start(root) {
     applyAir();
   }
 
+  /**
+   * What to show now: the player's choices, or the real sky over their city when the weather is
+   * "live" and it has been looked up.
+   */
+  function currentAir() {
+    const real = view.weather === 'live' && sky ? sky : undefined;
+    /** @type {{ weather: string, time: string, windDir: number } | undefined} */
+    const live = real && JSON.parse(liveSky(real.code, real.windKmh, real.windFrom, minutesNow(real), real.sunrise, real.sunset, sunIsUp(real)));
+    return {
+      weather: live ? live.weather : view.weather === 'live' ? 'breeze' : view.weather,
+      time: view.time !== 'auto' ? view.time : live ? live.time : timeNow(),
+      windDir: live ? live.windDir : view.windDir,
+    };
+  }
+
   /** Applies the weather, the time of day and the wind direction to the field and the colours. */
   function applyAir() {
-    shownTime = view.time === 'auto' ? timeNow() : view.time;
-    pal = palette(region(), shownTime, view.weather);
-    meadow?.setWeather(view.weather);
-    meadow?.setWindDir(view.windDir);
-    air.setWeather(view.weather, width, height);
-    ui.setAir(view.weather, view.time, view.windDir);
+    const now = currentAir();
+    shownTime = now.time;
+    pal = palette(region(), now.time, now.weather);
+    meadow?.setWeather(now.weather);
+    meadow?.setWindDir(now.windDir);
+    const falling = `${now.weather} ${width} ${height}`;
+    if (falling !== shownFalling) air.setWeather(now.weather, width, height);
+    shownFalling = falling;
+    ui.setAir({ weather: view.weather, time: view.time, windDir: now.windDir, city: view.city, live: view.weather === 'live' });
     host.saveView(view);
+  }
+
+  /** Fetches the real sky over the player's city, and shows it if the weather is still "live". */
+  async function lookUp() {
+    if (askingSky || !view.city) return;
+    askingSky = true;
+    const city = view.city;
+    try {
+      const found = await fetchSky(city);
+      if (city !== view.city) return;
+      sky = found;
+      if (view.weather !== 'live') return;
+      applyAir();
+      ui.say(describe(found));
+    } catch (problem) {
+      if (city !== view.city) return;
+      skyFailedAt = Date.now();
+      if (view.weather === 'live') ui.say(`Live weather: ${problem instanceof Error ? problem.message : problem}`);
+    } finally {
+      askingSky = false;
+      // The city was changed while this was on its way: look the new one up.
+      if (city !== view.city && view.weather === 'live') void lookUp();
+    }
+  }
+
+  /** @param {import('./sky.js').Sky} found */
+  function describe(found) {
+    return `${found.place}: ${currentAir().weather}, ${Math.round(found.tempC)}°C`;
   }
 
   // The pointer, in field units, with its speed in units a second.
@@ -325,7 +390,10 @@ export async function start(root) {
         slowWindows = 0;
         regrow();
       }
-      if (view.time === 'auto' && timeNow() !== shownTime) applyAir();
+      if (currentAir().time !== shownTime) applyAir();
+      // Real weather is looked up again every quarter of an hour, and only while the meadow is in view.
+      const lookedAt = Math.max(sky?.at ?? 0, skyFailedAt);
+      if (view.weather === 'live' && view.city && !document.hidden && Date.now() - lookedAt > REFRESH_MS) void lookUp();
     }
     if (now - statsAt > 250) {
       statsAt = now;

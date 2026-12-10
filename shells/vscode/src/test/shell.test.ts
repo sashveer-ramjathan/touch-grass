@@ -72,7 +72,9 @@ test('the page loads only from the extension and allows WebAssembly', () => {
   const policy = contentSecurityPolicy('vscode-webview://abc');
   assert.match(policy, /^default-src 'none';/);
   assert.match(policy, /script-src vscode-webview:\/\/abc 'wasm-unsafe-eval'/);
-  assert.doesNotMatch(policy, /'unsafe-inline'|'unsafe-eval'|\*|https?:/);
+  assert.match(policy, /connect-src vscode-webview:\/\/abc https:\/\/api\.open-meteo\.com https:\/\/geocoding-api\.open-meteo\.com(;|$)/);
+  assert.doesNotMatch(policy, /'unsafe-inline'|'unsafe-eval'|\*|http:/);
+  assert.equal(policy.match(/https:/g)?.length, 2);
 
   const html = pageHtml({ cspSource: 'vscode-webview://abc', styleUri: 'vscode-webview://abc/style.css', scriptUri: 'vscode-webview://abc/main.js?a=1&b="2"' });
   assert.match(html, /<div id="meadow"><\/div>/);

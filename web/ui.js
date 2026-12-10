@@ -12,6 +12,7 @@ import { TIMES, WEATHERS } from './look.js';
  * @property {(slug: string) => void} time   A time of day, or 'auto' to follow the clock.
  * @property {(slug: string) => void} tool
  * @property {() => void} wind               Turn the wind around.
+ * @property {(name: string) => void} city    The city whose real weather "live" shows.
  */
 
 const TOOLS = /** @type {const} */ ([
@@ -92,7 +93,23 @@ export function buildUi(root, regions, on) {
   }
 
   const region = picker('Region', regions.map((r) => /** @type {const} */ ([r.slug, r.label])), on.region);
-  const weather = picker('Weather', WEATHERS.map((w) => /** @type {const} */ ([w, title(w)])), on.weather);
+  const weather = picker(
+    'Weather',
+    [...WEATHERS.map((w) => /** @type {const} */ ([w, title(w)])), /** @type {const} */ (['live', 'Live weather'])],
+    on.weather,
+  );
+  const city = el('input', 'tg-city');
+  city.type = 'text';
+  city.placeholder = 'City';
+  city.maxLength = 80;
+  city.autocomplete = 'off';
+  city.spellcheck = false;
+  city.setAttribute('aria-label', 'City for live weather');
+  city.title = 'The city whose real weather the meadow shows. Weather data by Open-Meteo.com';
+  city.hidden = true;
+  city.addEventListener('change', () => on.city(city.value));
+  // Typing a city must not pick tools or change the region.
+  city.addEventListener('keydown', (event) => event.stopPropagation());
   const time = picker(
     'Time of day',
     [/** @type {const} */ (['auto', 'Time: now']), ...TIMES.map((t) => /** @type {const} */ ([t, title(t)]))],
@@ -114,7 +131,7 @@ export function buildUi(root, regions, on) {
   const friend = el('span', 'tg-friend');
   stats.append(level, meter, streak, friend);
 
-  bar.append(tools, region, weather, time, wind, stats);
+  bar.append(tools, region, weather, city, time, wind, stats);
   root.append(stage, bar);
 
   let toastTimer = 0;
@@ -138,11 +155,23 @@ export function buildUi(root, regions, on) {
       placeCoord.textContent = info.coord;
       region.value = info.slug;
     },
-    /** @param {string} weatherSlug @param {string} timeSlug  'auto' or a time of day @param {number} windDir */
-    setAir(weatherSlug, timeSlug, windDir) {
-      weather.value = weatherSlug;
-      time.value = timeSlug;
-      wind.textContent = windDir > 0 ? 'Wind →' : '← Wind';
+    /**
+     * @param {{ weather: string, time: string, windDir: number, city: string, live: boolean }} now
+     *   `weather` may be 'live' and `time` may be 'auto'; `live` says the real sky sets the wind.
+     */
+    setAir(now) {
+      weather.value = now.weather;
+      time.value = now.time;
+      wind.textContent = now.windDir > 0 ? 'Wind →' : '← Wind';
+      wind.disabled = now.live;
+      city.hidden = !now.live;
+      if (document.activeElement !== city) city.value = now.city;
+    },
+    /** Shows the city box and puts the cursor in it. */
+    askCity() {
+      city.hidden = false;
+      city.focus();
+      this.say('Type a city for live weather');
     },
     /** @param {string} tool @param {boolean} waterUnlocked */
     setTool(tool, waterUnlocked) {

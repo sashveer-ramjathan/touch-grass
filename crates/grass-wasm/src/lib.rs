@@ -5,7 +5,9 @@
 //! as [`STRIDE`] numbers that can be handed to the GPU as they are.
 
 use grass_core::look::Body;
-use grass_core::{Blade, Field, Mood, Pointer, Progress, REGIONS, RegionId, Tool, Trust, Weather};
+use grass_core::{
+    Blade, Field, Mood, Observation, Pointer, Progress, REGIONS, RegionId, TimeOfDay, Tool, Trust, Weather,
+};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
@@ -243,6 +245,41 @@ pub fn version() -> String {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LiveSky {
+    weather: &'static str,
+    time: &'static str,
+    wind_dir: f32,
+}
+
+/// What real conditions look like in the meadow, as JSON: `{"weather", "time", "windDir"}`.
+///
+/// `code` is the WMO weather code, `wind_from` the bearing the wind blows from in degrees, and
+/// `now`, `sunrise` and `sunset` are minutes since local midnight at the place observed.
+#[wasm_bindgen(js_name = liveSky)]
+pub fn live_sky(
+    code: u16,
+    wind_kmh: f32,
+    wind_from: f32,
+    now: u32,
+    sunrise: u32,
+    sunset: u32,
+    is_day: bool,
+) -> String {
+    let seen = Observation {
+        code,
+        wind_kmh,
+        wind_from,
+    };
+    let sky = LiveSky {
+        weather: seen.weather().slug(),
+        time: TimeOfDay::from_sun(now, sunrise, sunset, is_day).slug(),
+        wind_dir: seen.wind_dir(),
+    };
+    serde_json::to_string(&sky).unwrap_or_default()
+}
+
+#[derive(Serialize)]
 struct RegionInfo {
     slug: &'static str,
     label: &'static str,
@@ -318,6 +355,14 @@ mod tests {
 
     fn meadow(region: &str) -> Meadow {
         Meadow::grow(region, 800.0, 300.0, 1, 1.0).unwrap()
+    }
+
+    #[test]
+    fn a_wet_windy_evening_from_the_east_is_a_storm_at_dusk_blowing_left() {
+        assert_eq!(
+            live_sky(63, 52.0, 90.0, 18 * 60, 6 * 60, 18 * 60 + 20, true),
+            r#"{"weather":"storm","time":"dusk","windDir":-1.0}"#
+        );
     }
 
     #[test]

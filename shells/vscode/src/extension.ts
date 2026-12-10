@@ -103,12 +103,13 @@ function config(): vscode.WorkspaceConfiguration {
 }
 
 /** The settings the meadow understands (web/host.js reads them). */
-function settings(): { frameRate: number; renderer: string; region: string; showStats: boolean } {
+function settings(): { frameRate: number; renderer: string; region: string; showStats: boolean; city: string } {
   const from = config();
   return {
     frameRate: from.get<number>('frameRate', 60),
     renderer: from.get<string>('renderer', 'auto'),
     region: from.get<string>('region', '').trim().toLowerCase(),
     showStats: from.get<boolean>('showStats', false),
+    city: from.get<string>('city', '').trim(),
   };
 }

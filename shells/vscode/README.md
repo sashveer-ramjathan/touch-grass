@@ -17,6 +17,7 @@ region, `W` weather, `T` time of day, `D` turn the wind.
 | `touchGrass.frameRate` | 30, 60 or as fast as the display (0). 30 is easiest on the battery. |
 | `touchGrass.renderer` | `auto` uses the GPU when there is one; `software` always draws on the CPU with fewer blades. |
 | `touchGrass.region` | Region to open. Empty reopens the last one. |
+| `touchGrass.city` | The city whose real weather **Live weather** shows. You can also type it in the meadow. |
 | `touchGrass.showStats` | Shows renderer, frame rate and blade count. |
 | `touchGrass.statusBar` | Level and streak in the status bar. |
 
@@ -24,7 +25,10 @@ Progress is kept in the same file the terminal app uses, so both show the same l
 `%APPDATA%\touch-grass\state.json` on Windows, `~/Library/Application Support/touch-grass/state.json`
 on macOS, `~/.local/state/touch-grass/state.json` on Linux. `TOUCHGRASS_STATE` overrides it.
 
-The meadow draws only while it is visible and makes no network requests.
+The meadow draws only while it is visible. It makes no network requests unless you choose **Live
+weather**: then the city's name goes to [Open-Meteo](https://open-meteo.com) to look up the
+conditions there, every quarter of an hour while the meadow is in view. Weather data by
+Open-Meteo.com.
 
 ## Build
 

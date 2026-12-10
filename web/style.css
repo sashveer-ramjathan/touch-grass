@@ -115,6 +115,19 @@ body {
 .tg-tool:focus-visible,
 .tg-select:focus-visible { outline: 2px solid #9fd67a; outline-offset: 1px; }
 .tg-select { max-width: 190px; }
+.tg-city {
+  font: inherit;
+  color: inherit;
+  background: #101a14;
+  border: 1px solid #33463a;
+  border-radius: 6px;
+  padding: 3px 8px;
+  min-height: 24px;
+  width: 120px;
+  box-sizing: border-box;
+}
+.tg-city:focus-visible { outline: 2px solid #9fd67a; outline-offset: 1px; }
+.tg-city[hidden] { display: none; }
 
 .tg-stats {
   margin-left: auto;

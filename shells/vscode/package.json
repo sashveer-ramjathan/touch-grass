@@ -91,6 +91,11 @@
           "default": "",
           "description": "The region to open, by its short name (for example \"highveld\" or \"iceland\"). Leave empty to reopen the last one you visited."
         },
+        "touchGrass.city": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The city whose real weather the meadow shows when its weather is set to **Live weather**, for example `Cape Town`. The city's name is sent to [Open-Meteo](https://open-meteo.com) to look up the conditions; nothing else is. Leave empty and the meadow makes no network requests."
+        },
         "touchGrass.showStats": {
           "type": "boolean",
           "default": false,
