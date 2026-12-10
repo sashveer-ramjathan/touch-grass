@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import * as path from 'node:path';
+import { test } from 'node:test';
+import { contentSecurityPolicy, pageHtml } from '../html';
+import { loadState, looksLikeProgress, saveState, statePath } from '../state';
+import { readSummary, statusText } from '../summary';
+
+async function scratch(): Promise<string> {
+  return mkdtemp(path.join(tmpdir(), 'touch-grass-test-'));
+}
+
+test('the state file is where the terminal app keeps it', () => {
+  assert.equal(statePath({ APPDATA: 'C:\\Users\\me\\AppData\\Roaming' }, 'win32'), 'C:\\Users\\me\\AppData\\Roaming\\touch-grass\\state.json');
+  assert.equal(statePath({ HOME: '/Users/me' }, 'darwin'), '/Users/me/Library/Application Support/touch-grass/state.json');
+  assert.equal(statePath({ HOME: '/home/me' }, 'linux'), '/home/me/.local/state/touch-grass/state.json');
+  assert.equal(statePath({ HOME: '/home/me', XDG_STATE_HOME: '/state' }, 'linux'), '/state/touch-grass/state.json');
+});
+
+test('TOUCHGRASS_STATE overrides the usual place, and an empty value does not', () => {
+  assert.equal(statePath({ TOUCHGRASS_STATE: '/tmp/x.json', HOME: '/home/me' }, 'linux'), '/tmp/x.json');
+  assert.equal(statePath({ TOUCHGRASS_STATE: '', HOME: '/home/me' }, 'linux'), '/home/me/.local/state/touch-grass/state.json');
+});
+
+test('no known folder means no state file', () => {
+  assert.equal(statePath({}, 'win32'), undefined);
+  assert.equal(statePath({}, 'linux'), undefined);
+});
+
+test('progress survives a save and a load, and leaves no temporary file', async () => {
+  const dir = await scratch();
+  const file = path.join(dir, 'nested', 'state.json');
+  const progress = JSON.stringify({ version: 1, xp: 77 });
+  await saveState(file, progress);
+  await saveState(file, progress);
+  assert.deepEqual(await loadState(file), { progress });
+  assert.deepEqual(await readdir(path.dirname(file)), ['state.json']);
+  await rm(dir, { recursive: true });
+});
+
+test('a missing file is a fresh start', async () => {
+  const dir = await scratch();
+  assert.deepEqual(await loadState(path.join(dir, 'state.json')), { progress: '' });
+  await rm(dir, { recursive: true });
+});
+
+test('a file that is not progress is moved aside, not overwritten', async () => {
+  const dir = await scratch();
+  const file = path.join(dir, 'state.json');
+  await writeFile(file, 'not json at all');
+  const loaded = await loadState(file);
+  assert.equal(loaded.progress, '');
+  assert.match(loaded.problem ?? '', /moved to/);
+  assert.equal(await readFile(`${file}.unreadable`, 'utf8'), 'not json at all');
+  assert.deepEqual(await readdir(dir), ['state.json.unreadable']);
+  await rm(dir, { recursive: true });
+});
+
+test('only a JSON object of a sensible size is saved', async () => {
+  assert.equal(looksLikeProgress('{"xp":1}'), true);
+  for (const bad of ['', '[]', '7', 'null', '{', undefined, { xp: 1 }, `{"x":"${'y'.repeat(2_000_000)}"}`]) {
+    assert.equal(looksLikeProgress(bad), false);
+  }
+  const dir = await scratch();
+  await assert.rejects(saveState(path.join(dir, 'state.json'), '[1,2]'));
+  assert.deepEqual(await readdir(dir), []);
+  await rm(dir, { recursive: true });
+});
+
+test('the page loads only from the extension and allows WebAssembly', () => {
+  const policy = contentSecurityPolicy('vscode-webview://abc');
+  assert.match(policy, /^default-src 'none';/);
+  assert.match(policy, /script-src vscode-webview:\/\/abc 'wasm-unsafe-eval'/);
+  assert.doesNotMatch(policy, /'unsafe-inline'|'unsafe-eval'|\*|https?:/);
+
+  const html = pageHtml({ cspSource: 'vscode-webview://abc', styleUri: 'vscode-webview://abc/style.css', scriptUri: 'vscode-webview://abc/main.js?a=1&b="2"' });
+  assert.match(html, /<div id="meadow"><\/div>/);
+  assert.match(html, /src="vscode-webview:\/\/abc\/main\.js\?a=1&amp;b=&quot;2&quot;"/);
+  assert.equal(html.match(/<script/g)?.length, 1);
+});
+
+test('the status bar shows level and streak once the meadow has reported them', () => {
+  assert.equal(statusText(undefined).text, '$(sparkle) Touch grass');
+  assert.equal(statusText({ level: 4, streak: 1, brushed: 4081 }).text, '$(sparkle) Lv 4 · 1 day');
+  assert.equal(statusText({ level: 9, streak: 12, brushed: 0 }).text, '$(sparkle) Lv 9 · 12 days');
+  assert.match(statusText({ level: 4, streak: 1, brushed: 4081 }).tooltip, /4,081 blades/);
+});
+
+test('a summary that is not three sensible numbers is ignored', () => {
+  assert.deepEqual(readSummary({ level: 4.9, streak: 2, brushed: 10, extra: true }), { level: 4, streak: 2, brushed: 10 });
+  for (const bad of [undefined, null, 'x', {}, { level: 1, streak: 1 }, { level: '1', streak: 1, brushed: 1 }, { level: -1, streak: 1, brushed: 1 }, { level: NaN, streak: 1, brushed: 1 }]) {
+    assert.equal(readSummary(bad), undefined);
+  }
+});

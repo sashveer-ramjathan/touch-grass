@@ -1,0 +1,43 @@
+// The page a webview shows. It loads the shared web bundle from the extension's media folder and
+// nothing else: the content security policy allows no network, no inline script and no other origin.
+
+export interface PageSources {
+  /** The webview's own origin, as VS Code gives it (`webview.cspSource`). */
+  cspSource: string;
+  styleUri: string;
+  scriptUri: string;
+}
+
+/** What a webview may load. `wasm-unsafe-eval` is what lets the WebAssembly core be compiled. */
+export function contentSecurityPolicy(cspSource: string): string {
+  return [
+    "default-src 'none'",
+    `style-src ${cspSource}`,
+    `script-src ${cspSource} 'wasm-unsafe-eval'`,
+    `connect-src ${cspSource}`,
+    `img-src ${cspSource} data:`,
+  ].join('; ');
+}
+
+export function pageHtml(sources: PageSources): string {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="${attr(contentSecurityPolicy(sources.cspSource))}" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Touch Grass</title>
+    <link rel="stylesheet" href="${attr(sources.styleUri)}" />
+  </head>
+  <body>
+    <div id="meadow"></div>
+    <script type="module" src="${attr(sources.scriptUri)}"></script>
+  </body>
+</html>
+`;
+}
+
+/** Escapes text for use inside a double-quoted HTML attribute. */
+function attr(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}

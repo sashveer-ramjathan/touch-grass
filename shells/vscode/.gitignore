@@ -1,0 +1,3 @@
+# Built: the compiled extension, and the web bundle copied in from /web.
+out/
+media/

@@ -1,0 +1,114 @@
+// Touch Grass for VS Code: shows the meadow (the shared web bundle in media/) in an editor tab and
+// in the bottom panel, hands it the settings and the saved progress, and writes progress back to
+// the file the terminal app also uses.
+
+import * as vscode from 'vscode';
+import { pageHtml } from './html';
+import { loadState, looksLikeProgress, saveState, statePath } from './state';
+import { type Summary, readSummary, statusText } from './summary';
+
+const SUMMARY_KEY = 'summary';
+
+export function activate(context: vscode.ExtensionContext): void {
+  const media = vscode.Uri.joinPath(context.extensionUri, 'media');
+  const file = statePath();
+  const open = new Set<vscode.Webview>();
+  let panel: vscode.WebviewPanel | undefined;
+  let warned = false;
+  /** Saves run one after another, so two never write the temporary file at once. */
+  let saving: Promise<void> = Promise.resolve();
+
+  const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 50);
+  status.command = 'touchGrass.open';
+  context.subscriptions.push(status);
+  const showStatus = (summary: Summary | undefined) => {
+    const { text, tooltip } = statusText(summary);
+    status.text = text;
+    status.tooltip = tooltip;
+    if (config().get<boolean>('statusBar', true)) status.show();
+    else status.hide();
+  };
+  showStatus(readSummary(context.globalState.get(SUMMARY_KEY)));
+
+  const warn = (problem: string) => {
+    if (warned) return;
+    warned = true;
+    void vscode.window.showWarningMessage(`Touch Grass: ${problem}`);
+  };
+
+  /** Puts the meadow in a webview and answers its messages. */
+  const attach = (webview: vscode.Webview): vscode.Disposable => {
+    webview.options = { enableScripts: true, localResourceRoots: [media] };
+    webview.html = pageHtml({
+      cspSource: webview.cspSource,
+      styleUri: webview.asWebviewUri(vscode.Uri.joinPath(media, 'style.css')).toString(),
+      scriptUri: webview.asWebviewUri(vscode.Uri.joinPath(media, 'main.js')).toString(),
+    });
+    open.add(webview);
+    const listening = webview.onDidReceiveMessage(async (message: { type?: unknown; json?: unknown; summary?: unknown }) => {
+      if (message.type === 'ready') {
+        const loaded = file ? await loadState(file) : { progress: '', problem: 'No folder to keep progress in was found, so it will not be saved.' };
+        if (loaded.problem) warn(loaded.problem);
+        void webview.postMessage({ type: 'init', progress: loaded.progress, settings: settings() });
+      } else if (message.type === 'progress' && looksLikeProgress(message.json)) {
+        const json = message.json;
+        const summary = readSummary(message.summary);
+        if (summary) {
+          showStatus(summary);
+          void context.globalState.update(SUMMARY_KEY, summary);
+        }
+        if (file) {
+          saving = saving.then(() => saveState(file, json)).catch((error: unknown) => warn(`Progress could not be saved: ${error instanceof Error ? error.message : String(error)}`));
+        }
+      }
+    });
+    return new vscode.Disposable(() => {
+      open.delete(webview);
+      listening.dispose();
+    });
+  };
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('touchGrass.open', () => {
+      if (panel) {
+        panel.reveal();
+        return;
+      }
+      panel = vscode.window.createWebviewPanel('touchGrass', 'Touch Grass', vscode.ViewColumn.Active);
+      panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'resources', 'grass.svg');
+      const attached = attach(panel.webview);
+      panel.onDidDispose(() => {
+        attached.dispose();
+        panel = undefined;
+      });
+    }),
+    vscode.window.registerWebviewViewProvider('touchGrass.meadow', {
+      resolveWebviewView(view) {
+        const attached = attach(view.webview);
+        view.onDidDispose(() => attached.dispose());
+      },
+    }),
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (!event.affectsConfiguration('touchGrass')) return;
+      showStatus(readSummary(context.globalState.get(SUMMARY_KEY)));
+      for (const webview of open) void webview.postMessage({ type: 'settings', settings: settings() });
+    }),
+  );
+}
+
+export function deactivate(): void {}
+
+function config(): vscode.WorkspaceConfiguration {
+  return vscode.workspace.getConfiguration('touchGrass');
+}
+
+/** The settings the meadow understands (web/host.js reads them). */
+function settings(): { frameRate: number; renderer: string; region: string; showStats: boolean } {
+  const from = config();
+  return {
+    frameRate: from.get<number>('frameRate', 60),
+    renderer: from.get<string>('renderer', 'auto'),
+    region: from.get<string>('region', '').trim().toLowerCase(),
+    showStats: from.get<boolean>('showStats', false),
+  };
+}

@@ -1,0 +1,115 @@
+// @ts-check
+// Whoever is hosting the page: a VS Code webview, or a plain browser tab. The host supplies the
+// settings and keeps the saved progress; the page asks for both through this one module.
+
+/**
+ * @typedef {object} Settings
+ * @property {number} frameRate   Frames a second to aim for; 0 means as fast as the display.
+ * @property {'auto' | 'gpu' | 'software'} renderer
+ * @property {string} region      A region slug, or '' to reopen the last one.
+ * @property {boolean} showStats  Show the renderer and frame-rate readout.
+ */
+
+/**
+ * @typedef {object} View  What the player last chose, restored when the view reopens.
+ * @property {string} [region]
+ * @property {string} [weather]
+ * @property {string} [time]
+ * @property {string} [tool]
+ */
+
+/** @type {{ postMessage(message: unknown): void, getState(): unknown, setState(state: unknown): void } | null} */
+// @ts-ignore: provided by VS Code inside a webview, absent in a browser.
+const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
+
+const PROGRESS_KEY = 'touch-grass-progress';
+const VIEW_KEY = 'touch-grass-view';
+
+/** @type {Settings} */
+const DEFAULTS = { frameRate: 60, renderer: 'auto', region: '', showStats: !vscode };
+
+/** @param {unknown} raw @returns {Settings} */
+export function readSettings(raw) {
+  const given = /** @type {Record<string, unknown>} */ (raw && typeof raw === 'object' ? raw : {});
+  const rate = Number(given.frameRate);
+  const renderer = given.renderer;
+  return {
+    frameRate: Number.isFinite(rate) && rate >= 0 ? Math.min(rate, 240) : DEFAULTS.frameRate,
+    renderer: renderer === 'gpu' || renderer === 'software' ? renderer : 'auto',
+    region: typeof given.region === 'string' ? given.region : '',
+    showStats: typeof given.showStats === 'boolean' ? given.showStats : DEFAULTS.showStats,
+  };
+}
+
+/** Settings from the page address, for trying things in a browser: `?frameRate=30&renderer=software`. */
+function settingsFromAddress() {
+  const query = new URLSearchParams(location.search);
+  /** @type {Record<string, unknown>} */
+  const raw = {};
+  for (const [key, value] of query) raw[key] = value === 'true' ? true : value === 'false' ? false : value;
+  return readSettings(raw);
+}
+
+/**
+ * Asks the host for the saved progress and the settings.
+ * @param {(settings: Settings) => void} onSettings  Called whenever the settings change later.
+ * @returns {Promise<{ progress: string, settings: Settings }>}
+ */
+export function connect(onSettings) {
+  if (!vscode) {
+    let progress = '';
+    try {
+      progress = localStorage.getItem(PROGRESS_KEY) ?? '';
+    } catch {
+      // Storage can be blocked; the meadow still works, it just starts afresh each time.
+    }
+    return Promise.resolve({ progress, settings: settingsFromAddress() });
+  }
+  return new Promise((resolve) => {
+    window.addEventListener('message', (event) => {
+      const message = event.data;
+      if (message?.type === 'init') {
+        resolve({ progress: typeof message.progress === 'string' ? message.progress : '', settings: readSettings(message.settings) });
+      } else if (message?.type === 'settings') {
+        onSettings(readSettings(message.settings));
+      }
+    });
+    vscode.postMessage({ type: 'ready' });
+  });
+}
+
+/**
+ * @param {string} json  The progress to keep.
+ * @param {{ level: number, streak: number, brushed: number }} summary  For the host to show.
+ */
+export function saveProgress(json, summary) {
+  if (vscode) {
+    vscode.postMessage({ type: 'progress', json, summary });
+    return;
+  }
+  try {
+    localStorage.setItem(PROGRESS_KEY, json);
+  } catch {
+    // See connect().
+  }
+}
+
+/** @returns {View} */
+export function loadView() {
+  try {
+    const raw = vscode ? vscode.getState() : JSON.parse(localStorage.getItem(VIEW_KEY) ?? 'null');
+    return raw && typeof raw === 'object' ? /** @type {View} */ (raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** @param {View} view */
+export function saveView(view) {
+  try {
+    if (vscode) vscode.setState(view);
+    else localStorage.setItem(VIEW_KEY, JSON.stringify(view));
+  } catch {
+    // See connect().
+  }
+}

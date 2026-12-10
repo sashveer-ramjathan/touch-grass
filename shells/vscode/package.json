@@ -1,0 +1,120 @@
+{
+  "name": "touch-grass",
+  "displayName": "Touch Grass",
+  "description": "A meadow in your editor. Brush the grass, befriend the animal that lives there, keep a streak.",
+  "version": "0.1.0",
+  "publisher": "touch-grass",
+  "private": true,
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sashveer-ramjathan/touch-grass.git",
+    "directory": "shells/vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "break",
+    "calm",
+    "grass",
+    "meadow"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "touchGrass.open",
+        "title": "Open the Meadow",
+        "category": "Touch Grass"
+      }
+    ],
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "touchGrass",
+          "title": "Touch Grass",
+          "icon": "resources/grass.svg"
+        }
+      ]
+    },
+    "views": {
+      "touchGrass": [
+        {
+          "type": "webview",
+          "id": "touchGrass.meadow",
+          "name": "Meadow"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Touch Grass",
+      "properties": {
+        "touchGrass.frameRate": {
+          "type": "number",
+          "enum": [
+            30,
+            60,
+            0
+          ],
+          "enumDescriptions": [
+            "30 frames a second: easiest on the battery",
+            "60 frames a second",
+            "As fast as the display refreshes"
+          ],
+          "default": 60,
+          "description": "How many frames a second the meadow draws."
+        },
+        "touchGrass.renderer": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "gpu",
+            "software"
+          ],
+          "enumDescriptions": [
+            "Use the GPU when there is one, otherwise draw in software",
+            "Always use the GPU",
+            "Always draw in software, with fewer blades"
+          ],
+          "default": "auto",
+          "description": "What draws the meadow."
+        },
+        "touchGrass.region": {
+          "type": "string",
+          "default": "",
+          "description": "The region to open, by its short name (for example \"highveld\" or \"iceland\"). Leave empty to reopen the last one you visited."
+        },
+        "touchGrass.showStats": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show the renderer, frame rate and blade count over the meadow."
+        },
+        "touchGrass.statusBar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show your level and streak in the status bar. Clicking it opens the meadow."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "media": "node scripts/copy-web.mjs",
+    "compile": "tsc -p .",
+    "check:web": "tsc -p ../../web/jsconfig.json",
+    "test": "tsc -p . && node --test \"out/test/*.test.js\"",
+    "package": "npm run media && npm run compile && vsce package --no-dependencies --skip-license --out touch-grass.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "~1.90.0",
+    "@vscode/vsce": "^3.0.0",
+    "typescript": "^5.6.0"
+  }
+}

@@ -1,0 +1,182 @@
+// @ts-check
+// The page around the meadow: the canvases, the bar of controls and the small readouts.
+
+import { TIMES, WEATHERS } from './look.js';
+
+/** @typedef {import('./look.js').Region} Region */
+
+/**
+ * @typedef {object} Handlers
+ * @property {(slug: string) => void} region
+ * @property {(slug: string) => void} weather
+ * @property {(slug: string) => void} time   A time of day, or 'auto' to follow the clock.
+ * @property {(slug: string) => void} tool
+ * @property {() => void} wind               Turn the wind around.
+ */
+
+const TOOLS = /** @type {const} */ ([
+  ['hand', 'Hand', 'Brush the grass, press it flat, stroke the animal (1)'],
+  ['shears', 'Shears', 'Hold to cut. Animals keep their distance (2)'],
+  ['water', 'Water', 'Hold to water: cut grass grows back sooner (3)'],
+]);
+
+/**
+ * @template {keyof HTMLElementTagNameMap} K
+ * @param {K} tag @param {string} className @param {string} [text]
+ * @returns {HTMLElementTagNameMap[K]}
+ */
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/** @param {string} word */
+const title = (word) => word[0].toUpperCase() + word.slice(1);
+
+/**
+ * @param {string} label @param {readonly (readonly [string, string])[]} options
+ * @param {(value: string) => void} onChange
+ */
+function picker(label, options, onChange) {
+  const select = el('select', 'tg-select');
+  select.setAttribute('aria-label', label);
+  select.title = label;
+  for (const [value, text] of options) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = text;
+    select.append(option);
+  }
+  select.addEventListener('change', () => onChange(select.value));
+  return select;
+}
+
+/**
+ * Builds the page inside `root`.
+ * @param {HTMLElement} root @param {Region[]} regions @param {Handlers} on
+ */
+export function buildUi(root, regions, on) {
+  root.textContent = '';
+  root.classList.add('tg-root');
+
+  const stage = el('div', 'tg-stage');
+  stage.tabIndex = 0;
+  stage.setAttribute('role', 'application');
+  stage.setAttribute('aria-label', 'A meadow. Move the pointer through the grass to brush it.');
+  let scene = el('canvas', 'tg-scene');
+  const air = el('canvas', 'tg-air');
+  const place = el('div', 'tg-place');
+  const placeName = el('strong', '', '');
+  const placeCoord = el('span', '', '');
+  place.append(placeName, placeCoord);
+  const perf = el('div', 'tg-perf');
+  const toast = el('div', 'tg-toast');
+  toast.setAttribute('role', 'status');
+  stage.append(scene, air, place, perf, toast);
+
+  const bar = el('div', 'tg-bar');
+  const tools = el('div', 'tg-tools');
+  tools.setAttribute('role', 'group');
+  tools.setAttribute('aria-label', 'Tool');
+  /** @type {Record<string, HTMLButtonElement>} */
+  const toolButtons = {};
+  for (const [slug, label, hint] of TOOLS) {
+    const button = el('button', 'tg-tool', label);
+    button.type = 'button';
+    button.title = hint;
+    button.addEventListener('click', () => on.tool(slug));
+    toolButtons[slug] = button;
+    tools.append(button);
+  }
+
+  const region = picker('Region', regions.map((r) => /** @type {const} */ ([r.slug, r.label])), on.region);
+  const weather = picker('Weather', WEATHERS.map((w) => /** @type {const} */ ([w, title(w)])), on.weather);
+  const time = picker(
+    'Time of day',
+    [/** @type {const} */ (['auto', 'Time: now']), ...TIMES.map((t) => /** @type {const} */ ([t, title(t)]))],
+    on.time,
+  );
+  const wind = el('button', 'tg-tool', 'Wind →');
+  wind.type = 'button';
+  wind.title = 'Turn the wind around (D)';
+  wind.addEventListener('click', on.wind);
+
+  const stats = el('div', 'tg-stats');
+  const level = el('span', 'tg-level', 'Lv 1');
+  const meter = el('span', 'tg-meter');
+  const fill = el('span', 'tg-meter-fill');
+  meter.append(fill);
+  meter.setAttribute('role', 'progressbar');
+  meter.setAttribute('aria-label', 'Progress to the next level');
+  const streak = el('span', 'tg-streak');
+  const friend = el('span', 'tg-friend');
+  stats.append(level, meter, streak, friend);
+
+  bar.append(tools, region, weather, time, wind, stats);
+  root.append(stage, bar);
+
+  let toastTimer = 0;
+  return {
+    stage,
+    air,
+    /** The canvas the meadow is drawn on. */
+    get scene() {
+      return scene;
+    },
+    /** Replaces the scene canvas: a canvas cannot change from GPU to software drawing, or back. */
+    freshScene() {
+      const next = el('canvas', 'tg-scene');
+      scene.replaceWith(next);
+      scene = next;
+      return next;
+    },
+    /** @param {Region} info */
+    setPlace(info) {
+      placeName.textContent = info.label;
+      placeCoord.textContent = info.coord;
+      region.value = info.slug;
+    },
+    /** @param {string} weatherSlug @param {string} timeSlug  'auto' or a time of day @param {number} windDir */
+    setAir(weatherSlug, timeSlug, windDir) {
+      weather.value = weatherSlug;
+      time.value = timeSlug;
+      wind.textContent = windDir > 0 ? 'Wind →' : '← Wind';
+    },
+    /** @param {string} tool @param {boolean} waterUnlocked */
+    setTool(tool, waterUnlocked) {
+      for (const [slug, button] of Object.entries(toolButtons)) {
+        button.setAttribute('aria-pressed', String(slug === tool));
+      }
+      toolButtons.water.disabled = !waterUnlocked;
+      toolButtons.water.title = waterUnlocked ? TOOLS[2][2] : 'The watering can unlocks at level 2';
+      stage.dataset.tool = tool;
+    },
+    /**
+     * @param {{ level: number, have: number, need: number, streak: number, resident: string, trust: string, mood: string }} s
+     */
+    setStats(s) {
+      level.textContent = `Lv ${s.level}`;
+      const done = Math.round((s.have / Math.max(1, s.need)) * 100);
+      fill.style.width = `${done}%`;
+      meter.setAttribute('aria-valuenow', String(done));
+      meter.title = `${s.have} of ${s.need} to level ${s.level + 1}`;
+      streak.textContent = s.streak === 1 ? '1 day' : `${s.streak} days`;
+      streak.title = 'Days in a row you have touched grass';
+      friend.textContent = `${title(s.resident)}: ${s.mood}, ${s.trust}`;
+    },
+    /** @param {string} text  Empty hides the readout. */
+    setPerf(text) {
+      perf.textContent = text;
+      perf.hidden = !text;
+    },
+    /** Shows a short message over the meadow for a few seconds. @param {string} text */
+    say(text) {
+      toast.textContent = text;
+      toast.classList.add('tg-toast-on');
+      clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => toast.classList.remove('tg-toast-on'), 3200);
+    },
+  };
+}

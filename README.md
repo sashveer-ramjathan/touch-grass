@@ -3,7 +3,8 @@
 Go outside without leaving your editor. A small meadow you can brush, cut and water, with weather from
 where you are and an animal that gets used to you, for VS Code, IntelliJ, Herdr and the terminal.
 
-**Status:** early. The terminal meadow is playable from source; the editor extensions are not built yet.
+**Status:** early. The terminal meadow and the VS Code extension work from source; IntelliJ, the Herdr
+panel and the Claude Code plugin are not built yet.
 
 ## Layout
 
@@ -12,10 +13,13 @@ where you are and an animal that gets used to you, for VS Code, IntelliJ, Herdr 
 | `crates/grass-core` | The simulation: blades, wind, tools, regions, the resident animal and saved progress. No I/O, no clock, no rendering. |
 | `crates/grass-tui` | `touchgrass`, the terminal app: a live, mouse-driven meadow drawn in braille. |
 | `crates/grass-wasm` | The core compiled to WebAssembly for the VS Code and IntelliJ views. |
+| `web` | The meadow as a web page: a WebGL renderer (with a 2D canvas fallback) on the WebAssembly core. Plain ES modules, no bundler. |
+| `shells/vscode` | The VS Code extension: shows `web` in an editor tab and in the bottom panel. |
 | `docs/prototype` | The plan page and the browser sketch the design was tuned in. Open `index.html`. |
 
-Each host (the VS Code extension, the IntelliJ plugin, the Herdr mod, the Claude Code plugin) will be a
-thin shell under `shells/` around one of the two renderers.
+Each host (the VS Code extension, the IntelliJ plugin, the Herdr mod, the Claude Code plugin) is a
+thin shell under `shells/` around one of the two renderers. Hosts share one progress file, so the
+level and streak are the same everywhere.
 
 ## The terminal meadow
 
@@ -41,12 +45,32 @@ learns to trust you; move too fast and it reacts the way its species does.
 `touchgrass stats` shows your progress and where it is saved; `TOUCHGRASS_STATE` moves the file.
 `touchgrass preview [region] [weather] [--braille]` prints one frame as plain text.
 
+## The meadow in VS Code
+
+```bash
+scripts/build-web.sh                      # the WebAssembly core into web/pkg
+cd shells/vscode
+npm ci
+npm run package                           # touch-grass.vsix
+code --install-extension touch-grass.vsix
+```
+
+**Touch Grass: Open the Meadow** in the command palette opens it as a tab; the **Touch Grass** tab in
+the bottom panel keeps a small one next to the terminal. Settings (`touchGrass.*`) choose 30 or 60
+frames a second or the display's rate, the GPU or software drawing, and the region. If the machine
+cannot keep up, the meadow thins its grass instead of dropping frames. Every CI run on `main`
+attaches the built `touch-grass.vsix`. See [shells/vscode](shells/vscode/README.md).
+
+To try the page in a browser, serve `web/` with any static file server and open `index.html`
+(`?renderer=software&frameRate=30` tries the fallback).
+
 ## Build and test
 
 ```bash
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
-cargo build -p grass-wasm --target wasm32-unknown-unknown --release
+scripts/build-web.sh                              # WebAssembly core and bindings into web/pkg
+(cd shells/vscode && npm ci && npm run check:web && npm test)
 ```
 
 `rust-toolchain.toml` pins the toolchain, components and the WebAssembly target.
@@ -54,7 +78,8 @@ cargo build -p grass-wasm --target wasm32-unknown-unknown --release
 On a managed Windows machine, a security policy may stop freshly compiled programs from running
 ("Access is denied" on a build script). `scripts/in-docker.sh` runs any command in a Linux Rust
 container instead, for example `scripts/in-docker.sh cargo test --workspace`, or
-`scripts/in-docker.sh cargo run --release -p grass-tui` to play there.
+`scripts/in-docker.sh cargo run --release -p grass-tui` to play there, and
+`scripts/in-docker.sh scripts/build-web.sh` for the WebAssembly core.
 
 ## Decisions
 
@@ -70,7 +95,7 @@ container instead, for example `scripts/in-docker.sh cargo test --workspace`, or
 
 - [ ] **M0 Repository and pipelines:** private repo, workspace, CI on Linux, Windows and macOS (done); release pipeline (to do).
 - [ ] **M1 Grass in the terminal:** live `touchgrass` with brushing, cutting, regrowth, wind, weather and one animal (done); checking mouse-motion reporting inside Herdr, VS Code and JetBrains terminals (to do).
-- [ ] **M2 Grass in VS Code:** GPU renderer on the WebAssembly core, and the extension.
+- [ ] **M2 Grass in VS Code:** GPU renderer on the WebAssembly core, software fallback, the extension with settings, shared progress and a status bar item (done, checked in a browser under the webview's security policy); trying the packaged extension inside VS Code itself (to do).
 - [ ] **M3 The world:** twelve regions, animal behaviour, live weather and location.
 - [ ] **M4 The game:** shared state file, tools, calm meter, quests, XP, friendship, field guide, badges.
 - [ ] **M5 IntelliJ, the Herdr panel and the Claude Code plugin.**

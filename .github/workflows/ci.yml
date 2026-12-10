@@ -51,15 +51,46 @@ jobs:
           COLUMNS=100 LINES=28 cargo run --locked --quiet -p grass-tui -- preview mara breeze --braille
           cargo run --locked --quiet -p grass-tui -- stats
 
-  wasm:
-    name: webassembly build
+  web:
+    name: web bundle and VS Code extension
     runs-on: ubuntu-latest
+    env:
+      # Outside target/, so the Rust cache does not tidy it away.
+      TOUCHGRASS_TOOLS: /home/runner/.cache/touch-grass-tools
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      - run: cargo build -p grass-wasm --target wasm32-unknown-unknown --release --locked
-      - name: Report the size
+      - name: Cache the wasm-bindgen tool
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.TOUCHGRASS_TOOLS }}
+          key: wasm-bindgen-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - name: Build the WebAssembly core into web/pkg
+        run: bash scripts/build-web.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: shells/vscode/package-lock.json
+      - name: Check, test and package the extension
+        working-directory: shells/vscode
         run: |
-          size=$(stat -c %s target/wasm32-unknown-unknown/release/grass_wasm.wasm)
-          echo "grass_wasm.wasm: ${size} bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run check:web
+          npm test
+          npm run package
+      - name: Report the sizes
+        run: |
+          {
+            echo "| File | Bytes |"
+            echo "| --- | ---: |"
+            for file in web/pkg/grass_wasm_bg.wasm web/pkg/grass_wasm.js shells/vscode/touch-grass.vsix; do
+              echo "| $file | $(stat -c %s "$file") |"
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: touch-grass-vsix
+          path: shells/vscode/touch-grass.vsix
+          if-no-files-found: error

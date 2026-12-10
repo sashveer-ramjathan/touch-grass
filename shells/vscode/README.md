@@ -1,0 +1,38 @@
+# Touch Grass for VS Code
+
+A meadow in your editor. Move the pointer through the grass and it bends; hold the button to press
+it flat. Each region has an animal that comes closer the gentler you are.
+
+- **Touch Grass: Open the Meadow** in the command palette opens it as an editor tab.
+- The **Touch Grass** tab in the bottom panel keeps a small meadow next to the terminal.
+- The status bar shows your level and streak; clicking it opens the meadow.
+
+Keys, when the meadow has focus: `1` hand, `2` shears, `3` watering can (from level 2), `R` next
+region, `W` weather, `T` time of day, `D` turn the wind.
+
+## Settings
+
+| Setting | What it does |
+| --- | --- |
+| `touchGrass.frameRate` | 30, 60 or as fast as the display (0). 30 is easiest on the battery. |
+| `touchGrass.renderer` | `auto` uses the GPU when there is one; `software` always draws on the CPU with fewer blades. |
+| `touchGrass.region` | Region to open. Empty reopens the last one. |
+| `touchGrass.showStats` | Shows renderer, frame rate and blade count. |
+| `touchGrass.statusBar` | Level and streak in the status bar. |
+
+Progress is kept in the same file the terminal app uses, so both show the same level and streak:
+`%APPDATA%\touch-grass\state.json` on Windows, `~/Library/Application Support/touch-grass/state.json`
+on macOS, `~/.local/state/touch-grass/state.json` on Linux. `TOUCHGRASS_STATE` overrides it.
+
+The meadow draws only while it is visible and makes no network requests.
+
+## Build
+
+```sh
+scripts/build-web.sh          # from the repo root: the WebAssembly core into web/pkg
+cd shells/vscode
+npm ci
+npm test
+npm run package               # touch-grass.vsix
+code --install-extension touch-grass.vsix
+```
