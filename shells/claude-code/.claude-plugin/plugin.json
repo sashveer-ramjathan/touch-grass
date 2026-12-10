@@ -1,0 +1,19 @@
+{
+  "name": "touch-grass",
+  "version": "0.1.0",
+  "description": "Opens the Touch Grass meadow from Claude Code, and nudges you to go there when a usage limit stops Claude.",
+  "author": {
+    "name": "sashveer-ramjathan"
+  },
+  "homepage": "https://github.com/sashveer-ramjathan/touch-grass",
+  "license": "UNLICENSED",
+  "keywords": ["break", "calm", "grass"],
+  "userConfig": {
+    "open_on_limit": {
+      "type": "boolean",
+      "title": "Open the meadow when a limit is reached",
+      "description": "When a usage limit stops Claude, open the meadow straight away instead of only saying so in the status line.",
+      "default": false
+    }
+  }
+}

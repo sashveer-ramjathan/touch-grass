@@ -51,6 +51,29 @@ jobs:
           COLUMNS=100 LINES=28 cargo run --locked --quiet -p grass-tui -- preview mara breeze --braille
           cargo run --locked --quiet -p grass-tui -- stats
 
+  plugin:
+    name: Claude Code plugin (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows too: there the scripts run in Git Bash, as they do under Claude Code.
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the manifests against the files they point to
+        run: node shells/claude-code/tests/manifests.mjs
+      - name: Lint the scripts
+        if: runner.os == 'Linux'
+        run: |
+          shellcheck --shell=sh --external-sources --severity=warning shells/claude-code/scripts/*.sh shells/claude-code/tests/run.sh
+          shellcheck --severity=warning scripts/*.sh
+      - name: Test the scripts
+        run: sh shells/claude-code/tests/run.sh
+
   web:
     name: web bundle and VS Code extension
     runs-on: ubuntu-latest

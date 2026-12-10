@@ -1,0 +1,28 @@
+{
+  "description": "Notes when a usage limit stops Claude, so the status line can say it is time to touch grass, and forgets it when a turn next finishes.",
+  "hooks": {
+    "StopFailure": [
+      {
+        "matcher": "rate_limit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/limit.sh\" hit",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/limit.sh\" clear",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

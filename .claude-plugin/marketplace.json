@@ -1,0 +1,14 @@
+{
+  "name": "touch-grass",
+  "description": "Touch Grass for Claude Code: open the meadow, and a nudge to go there when a usage limit stops Claude.",
+  "owner": {
+    "name": "sashveer-ramjathan"
+  },
+  "plugins": [
+    {
+      "name": "touch-grass",
+      "source": "./shells/claude-code",
+      "description": "Opens the Touch Grass meadow from Claude Code, and nudges you to go there when a usage limit stops Claude."
+    }
+  ]
+}

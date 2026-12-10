@@ -103,6 +103,13 @@ export function activate(context: vscode.ExtensionContext): Api {
         panel = undefined;
       });
     }),
+    // vscode://touch-grass.touch-grass/open opens the meadow from outside: the Claude Code plugin's
+    // /touch-grass command uses it. Nothing else in the link is read.
+    vscode.window.registerUriHandler({
+      handleUri(uri) {
+        if (uri.path === '/open') void vscode.commands.executeCommand('touchGrass.open');
+      },
+    }),
     // The same meadow behind the activity bar icon and in the bottom panel.
     ...['touchGrass.side', 'touchGrass.meadow'].map((id) =>
       vscode.window.registerWebviewViewProvider(id, {

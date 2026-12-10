@@ -33,9 +33,11 @@ jobs:
         run: |
           version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml)
           extension=$(jq -r .version shells/vscode/package.json)
-          echo "workspace $version, extension $extension, ref $GITHUB_REF"
+          plugin=$(jq -r .version shells/claude-code/.claude-plugin/plugin.json)
+          echo "workspace $version, extension $extension, plugin $plugin, ref $GITHUB_REF"
           [ -n "$version" ] || { echo "::error::no version in Cargo.toml"; exit 1; }
           [ "$version" = "$extension" ] || { echo "::error::Cargo.toml says $version but shells/vscode/package.json says $extension"; exit 1; }
+          [ "$version" = "$plugin" ] || { echo "::error::Cargo.toml says $version but the Claude Code plugin says $plugin"; exit 1; }
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::tag $GITHUB_REF_NAME does not match version $version"; exit 1
           fi
