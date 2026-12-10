@@ -9,11 +9,15 @@ use serde::{Deserialize, Serialize};
 use crate::field::StepEvents;
 use crate::region::RegionId;
 
-/// Blades brushed per point of experience.
-const BRUSHES_PER_XP: u32 = 25;
+/// Blades brushed per point of experience. One slow sweep across a wide meadow touches a few
+/// hundred blades, so the first level takes a minute or so of brushing, not seconds.
+const BRUSHES_PER_XP: u32 = 120;
+/// A blade cut or watered counts as this many brushed: the tool has to be held to it.
+const BRUSHES_PER_CUT: u32 = 8;
 /// The watering can is a reward, not a starting tool.
 const WATER_LEVEL: u32 = 2;
-const XP_PER_PET: u64 = 2;
+/// Stroking the animal is the slow, patient thing to do, so it pays best.
+const XP_PER_PET: u64 = 6;
 const TRUST_PER_PET: f32 = 0.04;
 const TRUST_PER_FRIGHT: f32 = 0.03;
 
@@ -90,12 +94,12 @@ impl Progress {
             let change = events.pets as f32 * TRUST_PER_PET - events.startled as f32 * TRUST_PER_FRIGHT;
             self.add_trust(region, change);
         }
-        let brushes = self.brush_carry + events.brushed;
-        self.brush_carry = brushes % BRUSHES_PER_XP;
-        // A cut or a watered blade is worth a full point; brushing takes a handful.
-        self.xp += u64::from(brushes / BRUSHES_PER_XP)
-            + u64::from(events.cut + events.watered)
-            + u64::from(events.pets) * XP_PER_PET;
+        let effort = self
+            .brush_carry
+            .saturating_add(events.brushed)
+            .saturating_add((events.cut + events.watered).saturating_mul(BRUSHES_PER_CUT));
+        self.brush_carry = effort % BRUSHES_PER_XP;
+        self.xp += u64::from(effort / BRUSHES_PER_XP) + u64::from(events.pets) * XP_PER_PET;
         let after = self.level();
         (after > before).then_some(after)
     }
@@ -189,21 +193,41 @@ mod tests {
         for _ in 0..10 {
             progress.record(RegionId::Cape, &brushed(10));
         }
-        assert_eq!((progress.brushed, progress.xp, progress.brush_carry), (100, 4, 0));
-        progress.record(RegionId::Cape, &brushed(24));
-        assert_eq!((progress.xp, progress.brush_carry), (4, 24));
+        assert_eq!(
+            (progress.brushed, progress.xp, progress.brush_carry),
+            (100, 0, 100)
+        );
+        progress.record(RegionId::Cape, &brushed(BRUSHES_PER_XP - 101));
+        assert_eq!((progress.xp, progress.brush_carry), (0, BRUSHES_PER_XP - 1));
         progress.record(RegionId::Cape, &brushed(1));
-        assert_eq!((progress.xp, progress.brush_carry), (5, 0));
+        assert_eq!((progress.xp, progress.brush_carry), (1, 0));
+    }
+
+    #[test]
+    fn cutting_and_watering_pay_more_than_brushing_but_not_a_point_a_blade() {
+        let mut progress = Progress::default();
+        let work = StepEvents {
+            cut: 10,
+            watered: 5,
+            ..StepEvents::default()
+        };
+        progress.record(RegionId::Cape, &work);
+        assert_eq!((progress.cut, progress.watered), (10, 5));
+        assert_eq!(u64::from(15 * BRUSHES_PER_CUT / BRUSHES_PER_XP), progress.xp);
+        assert!(progress.xp < 15);
     }
 
     #[test]
     fn levelling_up_is_reported_once_and_unlocks_water() {
         let mut progress = Progress::default();
         assert!(!progress.water_unlocked());
-        assert_eq!(progress.record(RegionId::Cape, &brushed(59 * 25)), None);
+        assert_eq!(
+            progress.record(RegionId::Cape, &brushed(59 * BRUSHES_PER_XP)),
+            None
+        );
         assert_eq!(progress.level_progress(), (59, 60));
-        assert_eq!(progress.record(RegionId::Cape, &brushed(25)), Some(2));
-        assert_eq!(progress.record(RegionId::Cape, &brushed(25)), None);
+        assert_eq!(progress.record(RegionId::Cape, &brushed(BRUSHES_PER_XP)), Some(2));
+        assert_eq!(progress.record(RegionId::Cape, &brushed(BRUSHES_PER_XP)), None);
         assert!(progress.water_unlocked());
         assert_eq!(progress.level_progress(), (1, 120));
     }
@@ -217,7 +241,7 @@ mod tests {
             ..StepEvents::default()
         };
         progress.record(region, &strokes);
-        assert_eq!((progress.pets, progress.xp), (7, 14));
+        assert_eq!((progress.pets, progress.xp), (7, 7 * XP_PER_PET));
         assert_eq!(progress.trust(region), Trust::Curious);
         let frights = StepEvents {
             startled: 2,

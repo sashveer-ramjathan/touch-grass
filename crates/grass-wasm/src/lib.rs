@@ -443,7 +443,7 @@ mod tests {
 
     #[test]
     fn a_level_up_is_reported_once() {
-        let (mut meadow, mut game) = (meadow("cape"), Game::new(r#"{"xp":59,"brush_carry":24}"#));
+        let (mut meadow, mut game) = (meadow("cape"), Game::new(r#"{"xp":59,"brush_carry":119}"#));
         assert!(!game.fresh() && !game.water_unlocked());
         meadow.set_pointer(200.0, 250.0, 0.0, 0.0, false, "hand");
         assert_eq!(meadow.step(1.0 / 60.0, &mut game)[5], 2);
