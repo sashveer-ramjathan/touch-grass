@@ -1,7 +1,9 @@
 // @ts-check
 // The field guide: a panel over the meadow with today's quests, the quests and the stamp of the
 // region you are in, every region (the ones not yet visited as question marks) with how its resident
-// feels about you, the badges, and the totals.
+// feels about you, the badges, and the totals. The week's recap card is at the top.
+
+import { buildRecap } from './recap.js';
 
 /**
  * @typedef {{ label: string, have: number, need: number, done: boolean }} Quest
@@ -62,8 +64,9 @@ function questRow(quest) {
  * Adds the (hidden) field guide to the stage.
  * @param {HTMLElement} stage
  * @param {(slug: string) => void} travel  Called when a region is chosen.
+ * @param {(name: string, dataUrl: string) => Promise<string> | string} save  Saves the recap card as a picture.
  */
-export function buildGuide(stage, travel) {
+export function buildGuide(stage, travel, save) {
   const panel = el('div', 'tg-guide');
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', 'Field guide');
@@ -76,6 +79,7 @@ export function buildGuide(stage, travel) {
   close.title = 'Close the field guide (Esc)';
   head.append(heading, close);
   const totals = el('p', 'tg-guide-totals');
+  const recap = buildRecap(save);
   const today = el('ul', 'tg-guide-quests');
   const hereHeading = el('h3', 'tg-guide-sub', 'Here');
   const hereStamp = el('p', 'tg-guide-stamp-how');
@@ -87,6 +91,8 @@ export function buildGuide(stage, travel) {
   panel.append(
     head,
     totals,
+    el('h3', 'tg-guide-sub', 'This week'),
+    recap.node,
     el('h3', 'tg-guide-sub', 'Today'),
     today,
     hereHeading,
@@ -122,8 +128,10 @@ export function buildGuide(stage, travel) {
     /**
      * Fills the guide in and shows it.
      * @param {GuideData} data @param {string} here  The slug of the region the player is in.
+     * @param {import('./recap.js').RecapCard} week  The last seven days.
      */
-    show(data, here) {
+    show(data, here, week) {
+      recap.show(week);
       totals.textContent = [
         `Level ${data.level}`,
         `${count(data.streak, 'day', 'days')} in a row (best ${data.bestStreak})`,

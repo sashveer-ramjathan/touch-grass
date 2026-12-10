@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::calm::Calm;
 use crate::field::StepEvents;
 use crate::quest::{Daily, DailyQuest, Place, Quest, Scene, thousands};
+use crate::recap::{self, Day, Recap};
 use crate::region::{REGIONS, RegionId};
 
 /// Blades brushed per point of experience. One slow sweep across a wide meadow touches a few
@@ -36,6 +37,9 @@ const QUEST_STROKES: u64 = 20;
 const QUEST_WATERED: u64 = 200;
 const TRUST_PER_PET: f32 = 0.04;
 const TRUST_PER_FRIGHT: f32 = 0.03;
+/// The longest a single step counts for in the day's log: a view that was asleep did not spend
+/// that time in the grass.
+const LONGEST_LOGGED_STEP: f32 = 0.25;
 
 /// How the resident of a region feels about you.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -250,6 +254,8 @@ pub struct Progress {
     pub breaks: u64,
     /// When the limit of the last such break was reached, so one limit pays once.
     pub last_limit: u64,
+    /// What was done on each of the last days, for the weekly recap.
+    pub days: BTreeMap<u32, Day>,
 }
 
 impl Default for Progress {
@@ -276,6 +282,7 @@ impl Default for Progress {
             daily: Daily::default(),
             breaks: 0,
             last_limit: 0,
+            days: BTreeMap::new(),
         }
     }
 }
@@ -322,6 +329,7 @@ impl Progress {
         speed: Option<f32>,
     ) -> Outcome {
         let before = self.level();
+        let xp_before = self.xp;
         self.record(region, events);
         let breath = calm.step(dt, speed);
         if breath {
@@ -370,13 +378,41 @@ impl Progress {
         }
         let after = self.level();
         outcome.level = (after > before).then_some(after);
+        if speed.is_some() || breath || brushed + cut + watered + pets > 0 {
+            let secs = if speed.is_some() { dt } else { 0.0 };
+            self.log(events, secs, self.xp - xp_before, &outcome);
+        }
         outcome
+    }
+
+    /// Adds to today's log, for the weekly recap: what a step produced, the seconds a hand was in
+    /// the grass, and what was earned.
+    fn log(&mut self, events: &StepEvents, secs: f32, xp: u64, outcome: &Outcome) {
+        let day = self.days.entry(self.daily.day).or_default();
+        day.brushed += u64::from(events.brushed);
+        day.cut += u64::from(events.cut);
+        day.watered += u64::from(events.watered);
+        day.pets += u64::from(events.pets);
+        day.breaths += u64::from(outcome.breath);
+        if secs.is_finite() {
+            day.secs += secs.clamp(0.0, LONGEST_LOGGED_STEP);
+        }
+        day.xp += xp;
+        day.quests += outcome.dailies.len() as u32;
+        day.stamps.extend(outcome.stamp);
+        day.badges.extend(&outcome.badges);
+    }
+
+    /// The seven days ending on `today`, summed up for a recap card.
+    pub fn recap(&self, today: u32) -> Recap {
+        Recap::of(&self.days, today, self.level(), self.streak)
     }
 
     /// Awards whatever is earned by something outside [`Progress::play`]: a visit, a check-in or a
     /// break. Hosts call this after any of those and announce the result.
     pub fn settle(&mut self) -> Outcome {
         let before = self.level();
+        let xp_before = self.xp;
         let mut outcome = Outcome {
             dailies: self.finish_dailies(),
             badges: self.award_badges(),
@@ -384,6 +420,9 @@ impl Progress {
         };
         let after = self.level();
         outcome.level = (after > before).then_some(after);
+        if self.xp > xp_before {
+            self.log(&StepEvents::default(), 0.0, self.xp - xp_before, &outcome);
+        }
         outcome
     }
 
@@ -465,6 +504,7 @@ impl Progress {
         self.last_limit = limit;
         self.breaks += 1;
         self.xp += XP_PER_BREAK;
+        self.days.entry(self.daily.day).or_default().xp += XP_PER_BREAK;
         true
     }
 
@@ -501,6 +541,7 @@ impl Progress {
         self.mastered.extend(&other.mastered);
         self.badges.extend(&other.badges);
         self.daily.merge(&other.daily);
+        recap::merge(&mut self.days, &other.days);
         self.last_region = self.last_region.or(other.last_region);
     }
 
@@ -555,6 +596,9 @@ impl Progress {
                 ..Daily::default()
             };
         }
+        // Being here is what makes a day count, in the streak and in the week's recap alike.
+        self.days.entry(day).or_default();
+        recap::trim(&mut self.days, day);
         self.last_day = Some(day);
         self.best_streak = self.best_streak.max(self.streak);
         self.streak
@@ -966,6 +1010,78 @@ mod tests {
         let saved: Progress = serde_json::from_str(&serde_json::to_string(&progress).unwrap()).unwrap();
         progress.merge(&saved);
         assert_eq!(progress, saved);
+    }
+
+    #[test]
+    fn each_day_keeps_its_own_log_for_the_recap() {
+        let mut progress = Progress::default();
+        progress.visit(RegionId::Cotswolds);
+        progress.check_in(300);
+        let mut calm = Calm::default();
+        // Monday: a slow half minute, which is a deep breath (and its stamp here), and some brushing.
+        let mut outcomes = Vec::new();
+        for _ in 0..(31 * 60) {
+            outcomes.push(progress.play(
+                RegionId::Cotswolds,
+                Scene::default(),
+                &brushed(2),
+                &mut calm,
+                1.0 / 60.0,
+                Some(200.0),
+            ));
+        }
+        assert!(outcomes.iter().any(|outcome| outcome.breath));
+        let monday = progress.days[&300].clone();
+        assert_eq!(monday.brushed, 2 * 31 * 60);
+        assert_eq!(monday.breaths, 1);
+        assert!((monday.secs - 31.0).abs() < 0.1, "{}", monday.secs);
+        assert_eq!(monday.xp, progress.xp, "everything so far was earned today");
+        assert!(monday.stamps.contains(&RegionId::Cotswolds));
+        assert!(monday.badges.contains(&Badge::DeepBreath) && monday.badges.contains(&Badge::FirstStamp));
+        assert_eq!(u64::from(monday.quests), progress.daily.done.len() as u64);
+
+        // Tuesday: only a look. A hand that is not in the grass spends no time there, and a step
+        // that slept for a minute counts as a quarter of a second.
+        progress.check_in(301);
+        step(
+            &mut progress,
+            RegionId::Cotswolds,
+            Scene::default(),
+            StepEvents::default(),
+        );
+        progress.play(
+            RegionId::Cotswolds,
+            Scene::default(),
+            &StepEvents::default(),
+            &mut calm,
+            60.0,
+            Some(2000.0),
+        );
+        assert_eq!(progress.days[&300], monday, "yesterday is closed");
+        assert_eq!(progress.days[&301].secs, 0.25);
+
+        let recap = progress.recap(301);
+        assert_eq!(recap.days_out, 2);
+        assert_eq!(recap.by_day[5..], [2 * 31 * 60, 0]);
+        assert_eq!(recap.breaths, 1);
+        assert_eq!((recap.level, recap.streak), (progress.level(), 2));
+
+        // A fortnight on, the old days are dropped and the week is empty but for today.
+        progress.check_in(320);
+        assert_eq!(progress.days.keys().copied().collect::<Vec<_>>(), vec![320]);
+        assert_eq!(progress.recap(320).days_out, 1);
+    }
+
+    #[test]
+    fn a_break_and_what_a_visit_earns_are_logged_too() {
+        let mut progress = Progress::default();
+        progress.check_in(40);
+        assert!(progress.take_break(1_800_000_000));
+        let outcome = progress.settle();
+        assert_eq!(outcome.badges, vec![Badge::WellTimedBreak]);
+        let today = &progress.days[&40];
+        assert_eq!(today.xp, progress.xp);
+        assert!(today.badges.contains(&Badge::WellTimedBreak));
     }
 
     #[test]

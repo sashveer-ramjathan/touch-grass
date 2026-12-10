@@ -5,6 +5,7 @@ mod ascii;
 mod canvas;
 mod guide;
 mod live;
+mod recap;
 mod store;
 mod weather;
 
@@ -20,6 +21,7 @@ Usage:
   touchgrass [play] [region] [weather] [options]     open the meadow (the default in a terminal)
   touchgrass preview [region] [weather] [--braille]  print one frame as plain text
   touchgrass stats                                   show your progress and where it is saved
+  touchgrass recap [--ascii]                         show your last seven days
   touchgrass weather CITY | --locate                 look up the real sky once and print it
   touchgrass regions                                 list the places you can visit
   touchgrass version                                 print the version
@@ -64,6 +66,20 @@ fn main() -> ExitCode {
         }
         Some("stats") => {
             print!("{}", stats());
+            Ok(())
+        }
+        Some("recap") => {
+            let (progress, _) = store::default_path()
+                .as_deref()
+                .map_or((Progress::default(), None), store::load);
+            let ascii = rest.iter().any(|arg| arg == "--ascii");
+            println!(
+                "{}",
+                recap::lines(&progress, store::today(), ascii).join(
+                    "
+"
+                )
+            );
             Ok(())
         }
         Some("weather") => sky_now(rest).map(|sky| println!("{sky}")),

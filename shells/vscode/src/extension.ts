@@ -2,8 +2,11 @@
 // in the bottom panel, hands it the settings and the saved progress, and writes progress back to
 // the file the terminal app also uses.
 
+import { homedir } from 'node:os';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { pageHtml } from './html';
+import { readPicture } from './image';
 import { loadState, looksLikeProgress, peekState, readLimit, saveState, saveStep, statePath } from './state';
 import { type Summary, readSummary, statusText } from './summary';
 
@@ -108,6 +111,25 @@ export function activate(context: vscode.ExtensionContext): Api {
               }
             })
             .catch((error: unknown) => warn(`Progress could not be saved: ${error instanceof Error ? error.message : String(error)}`));
+        }
+      } else if (message.type === 'image') {
+        // The recap card: a page in here cannot download a file, so it is saved for it.
+        const picture = readPicture(message);
+        if (!picture) {
+          warn('The meadow sent a picture that could not be saved.');
+          return;
+        }
+        try {
+          const target = await vscode.window.showSaveDialog({
+            title: 'Save the recap card',
+            defaultUri: vscode.Uri.file(path.join(homedir(), picture.name)),
+            filters: { 'PNG image': ['png'] },
+          });
+          if (!target) return;
+          await vscode.workspace.fs.writeFile(target, picture.bytes);
+          void vscode.window.showInformationMessage(`Touch Grass: saved ${target.fsPath}`);
+        } catch (error) {
+          warn(`The picture could not be saved: ${error instanceof Error ? error.message : String(error)}`);
         }
       }
     });

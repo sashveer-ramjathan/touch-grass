@@ -48,6 +48,7 @@ learns to trust you; move too fast and it reacts the way its species does.
 | `q` | Leave (progress is saved) |
 
 `touchgrass stats` shows your progress and where it is saved; `TOUCHGRASS_STATE` moves the file.
+`touchgrass recap` shows your last seven days: the days you were out, what you brushed and earned.
 `touchgrass preview [region] [weather] [--braille]` prints one frame as plain text.
 
 `--city NAME` (or `TOUCHGRASS_CITY`) makes the meadow copy the real weather, wind direction and time
@@ -159,4 +160,4 @@ may refuse to run them.
 - [x] **M3 The world:** twelve regions and their animals' behaviour, live weather for a city in the VS Code view and the terminal app, and the opt-in lookup of your city from your IP address.
 - [x] **M4 The game:** shared state file (hosts open at once fold each other's progress in), tools, XP, friendship, the calm meter and deep breaths, badges, a stamp for each region earned by what that place is known for, five quests a region and three a day, the field guide in the VS Code view and the terminal app (`G`), and bonus XP for a break taken while Claude is at its limit.
 - [ ] **M5 IntelliJ, the Herdr panel and the Claude Code plugin:** the Claude Code plugin with `/touch-grass:open`, the limit nudge and the status line segment (done); the Herdr mod with a stats panel and command palette entries that open the meadow (done); IntelliJ (to do).
-- [ ] **M6 Polish:** sound, install script, weekly recap, first tagged release.
+- [ ] **M6 Polish:** the weekly recap, as a card to copy or save from the field guide and as `touchgrass recap` (done); sound, install script, first tagged release (to do).

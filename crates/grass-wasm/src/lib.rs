@@ -224,6 +224,28 @@ struct GuideRegion {
     quests: Vec<Quest>,
 }
 
+/// One thing done this week: a count and what it counts.
+#[derive(Serialize)]
+struct Fact {
+    count: String,
+    label: &'static str,
+}
+
+/// The week's recap as the card draws it.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RecapCard {
+    /// The date of the last day covered, like "10 December 2026".
+    ending: String,
+    headline: String,
+    standing: String,
+    weekdays: [&'static str; 7],
+    by_day: [u64; 7],
+    been: [bool; 7],
+    facts: Vec<Fact>,
+    earned: Vec<String>,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Guide {
@@ -345,6 +367,27 @@ impl Game {
             breaths: progress.breaths,
         };
         serde_json::to_string(&guide).unwrap_or_default()
+    }
+
+    /// The seven days ending on `day`, as JSON for the recap card.
+    #[wasm_bindgen(js_name = recapJson)]
+    pub fn recap_json(&self, day: u32) -> String {
+        let recap = self.progress.recap(day);
+        let card = RecapCard {
+            ending: grass_core::recap::date(day),
+            headline: recap.headline(),
+            standing: recap.standing(),
+            weekdays: recap.weekdays,
+            by_day: recap.by_day,
+            been: recap.been,
+            facts: recap
+                .facts()
+                .into_iter()
+                .map(|(count, label)| Fact { count, label })
+                .collect(),
+            earned: recap.earned(),
+        };
+        serde_json::to_string(&card).unwrap_or_default()
     }
 
     /// True if the saved text given to the constructor could not be used.
@@ -561,6 +604,36 @@ mod tests {
         assert!(news.contains("Take a deep breath"), "{news}");
         assert!(news.contains("Badge earned: Deep breath"), "{news}");
         assert_eq!(game.take_news(), "[]");
+    }
+
+    #[test]
+    fn the_recap_card_covers_the_week_ending_on_the_day_asked_for() {
+        let (mut meadow, mut game) = (meadow("cape"), Game::new(""));
+        game.check_in(20_797);
+        for frame in 0..600 {
+            let x = 200.0 + (frame % 120) as f32 * 4.0;
+            meadow.set_pointer(x, 250.0, 240.0, 0.0, false, "hand");
+            meadow.step(1.0 / 60.0, &mut game);
+        }
+        let card: serde_json::Value = serde_json::from_str(&game.recap_json(20_797)).unwrap();
+        assert_eq!(card["ending"], "10 December 2026");
+        assert_eq!(card["headline"], "Outside 1 day of the last 7");
+        assert_eq!(card["weekdays"][6], "Thu");
+        assert_eq!(
+            card["been"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|day| day.as_bool() == Some(true))
+                .count(),
+            1
+        );
+        assert!(card["byDay"][6].as_u64().unwrap() > 0, "{card}");
+        assert_eq!(card["facts"][0]["label"], "blades brushed");
+        assert!(card["standing"].as_str().unwrap().starts_with("Level 1"));
+        // A week later that day has passed out of the card.
+        let later: serde_json::Value = serde_json::from_str(&game.recap_json(20_804)).unwrap();
+        assert_eq!(later["headline"], "No grass touched this week");
     }
 
     #[test]

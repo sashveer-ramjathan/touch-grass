@@ -59,6 +59,10 @@ pub fn lines(progress: &Progress, here: RegionId, ascii: bool) -> Vec<String> {
             .map(|quest| quest_line(quest, ascii)),
     );
 
+    // The week ends on the day the player last checked in, which while playing is today.
+    out.push(String::new());
+    out.extend(crate::recap::lines(progress, progress.daily.day, ascii));
+
     let region = here.region();
     out.push(String::new());
     out.push(if progress.mastered.contains(&here) {

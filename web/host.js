@@ -129,6 +129,25 @@ export function saveProgress(json, summary) {
 }
 
 /**
+ * Saves a picture. A browser downloads it; inside a host the page cannot, so the host is asked to
+ * and offers a place to save it.
+ * @param {string} name  The file name to suggest.
+ * @param {string} dataUrl  The picture as a PNG data URL.
+ * @returns {string}  What happened, in a few words.
+ */
+export function saveImage(name, dataUrl) {
+  if (vscode) {
+    vscode.postMessage({ type: 'image', name, data: dataUrl.slice(dataUrl.indexOf(',') + 1) });
+    return 'Choose where to save it.';
+  }
+  const link = document.createElement('a');
+  link.href = dataUrl;
+  link.download = name;
+  link.click();
+  return 'Saved to your downloads.';
+}
+
+/**
  * Tells the host how starting went, so it can say so if the meadow could not start. A browser tab
  * has nobody to tell.
  * @param {{ type: 'started', renderer: string, blades: number, level: number } | { type: 'failed', message: string }} news

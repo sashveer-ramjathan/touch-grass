@@ -18,6 +18,10 @@ lists the quests: three that change every day, and five in each region. Every re
 earned by the thing that place is known for (a storm on the Highveld, dawn in the Alps, a deep
 breath in the Cotswolds); finishing a region's five quests turns its stamp gold.
 
+At the top of the guide is **this week**: a card with the days you were out, what you brushed each
+day, the minutes spent in the grass and what you earned. **Copy image** puts it on the clipboard as
+a picture to paste into a chat; **Save image** writes it as a PNG file.
+
 Progress is kept in one file that the terminal app shares. Views open at the same time, and the
 terminal app, fold each other's progress in when they save, so nothing is overwritten.
 

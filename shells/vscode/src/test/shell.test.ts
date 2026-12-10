@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { test } from 'node:test';
 import { contentSecurityPolicy, pageHtml } from '../html';
+import { MAX_IMAGE_BYTES, readPicture } from '../image';
 import { LIMIT_WINDOW_SECS, limitPath, loadState, looksLikeProgress, peekState, readLimit, saveState, saveStep, statePath } from '../state';
 import { readSummary, statusText } from '../summary';
 
@@ -134,4 +135,23 @@ test('a Claude limit counts only while its note is fresh', async () => {
     assert.equal(await readLimit(file, reached + 10), 0, bad);
   }
   await rm(dir, { recursive: true });
+});
+
+test('a picture from the meadow is saved only if it is a PNG with a plain name', () => {
+  // The eight bytes a PNG starts with, then "the rest of a picture".
+  const data = 'iVBORw0KGgp0aGUgcmVzdCBvZiBhIHBpY3R1cmU=';
+  const picture = readPicture({ type: 'image', name: 'touch-grass-week-to-10-december-2026.png', data });
+  assert.equal(picture?.name, 'touch-grass-week-to-10-december-2026.png');
+  assert.equal(picture?.bytes.length, 29);
+  assert.equal(picture?.bytes[1], 0x50);
+
+  for (const name of ['../x.png', 'C:\\x.png', 'x/y.png', 'x.exe', '.png', 'a b.png', 'x.png.exe', '', 7, undefined]) {
+    assert.equal(readPicture({ name, data }), undefined, String(name));
+  }
+  const text = Buffer.from('<svg onload=alert(1)>').toString('base64');
+  for (const bad of [text, '', 'not base64!', `${data}\n<script>`, 7, undefined]) {
+    assert.equal(readPicture({ name: 'x.png', data: bad }), undefined, String(bad).slice(0, 20));
+  }
+  const huge = Buffer.concat([Buffer.from(data, 'base64'), Buffer.alloc(MAX_IMAGE_BYTES)]).toString('base64');
+  assert.equal(readPicture({ name: 'x.png', data: huge }), undefined, 'too large');
 });

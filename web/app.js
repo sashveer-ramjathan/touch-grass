@@ -154,8 +154,9 @@ export async function start(root) {
     },
     guide() {
       if (ui.guide.open) ui.guide.hide();
-      else ui.guide.show(JSON.parse(game.guideJson()), view.region);
+      else ui.guide.show(JSON.parse(game.guideJson()), view.region, JSON.parse(game.recapJson(today())));
     },
+    saveImage: host.saveImage,
   };
   const ui = buildUi(root, regions, on);
   const air = new Air(ui.air);

@@ -15,6 +15,8 @@ import { TIMES, WEATHERS } from './look.js';
  * @property {() => void} wind               Turn the wind around.
  * @property {() => void} guide              Open or close the field guide.
  * @property {() => void} locate             Guess the city from the player's IP address.
+ * @property {(name: string, dataUrl: string) => Promise<string> | string} saveImage
+ *   Save a picture (the recap card), and say in a few words what happened.
  * @property {(name: string, place?: import('./sky.js').Place | null) => void} city
  *   The city whose real weather "live" shows, with the place picked from the suggestions if one was.
  * @property {(text: string) => Promise<import('./sky.js').Place[]>} places  Suggestions for a typed city.
@@ -250,9 +252,9 @@ export function buildUi(root, regions, on) {
 
   const guideButton = el('button', 'tg-tool', 'Guide');
   guideButton.type = 'button';
-  guideButton.title = 'Field guide: regions, residents and badges (G)';
+  guideButton.title = 'Field guide: your week, quests, regions and badges (G)';
   guideButton.addEventListener('click', on.guide);
-  const guide = buildGuide(stage, on.region);
+  const guide = buildGuide(stage, on.region, on.saveImage);
 
   const stats = el('div', 'tg-stats');
   const level = el('span', 'tg-level', 'Lv 1');
