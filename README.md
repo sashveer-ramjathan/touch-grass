@@ -1,10 +1,23 @@
 # Touch Grass
 
 Go outside without leaving your editor. A small meadow you can brush, cut and water, with weather from
-where you are and an animal that gets used to you, for VS Code, IntelliJ, Herdr and the terminal.
+where you are and an animal that gets used to you, for VS Code, JetBrains IDEs, Herdr, Claude Code
+and the terminal.
 
-**Status:** early. The terminal meadow, the VS Code extension and the Claude Code plugin work from
-source, and so does the Herdr panel; IntelliJ is not built yet.
+**Status:** early. The terminal meadow, the VS Code extension, the Claude Code plugin and the Herdr
+panel work. The JetBrains plugin builds and passes its tests but has not yet been tried in a
+running IDE.
+
+## Install
+
+The quickest way is to let your coding agent do it. Open this repository in Claude Code, Codex,
+Cursor, Copilot, Gemini CLI or another agent and say, naming the platform you want:
+
+> Read INSTALL.md and install Touch Grass for VS Code.
+
+[INSTALL.md](INSTALL.md) is written for agents and people alike: every platform (the terminal, VS
+Code and its forks, JetBrains IDEs, Herdr, Claude Code), from a release or from source, with a check
+for each. [AGENTS.md](AGENTS.md) tells an agent how to work on the code.
 
 ## Layout
 
@@ -16,6 +29,7 @@ source, and so does the Herdr panel; IntelliJ is not built yet.
 | `web` | The meadow as a web page: a WebGL renderer (with a 2D canvas fallback) on the WebAssembly core. Plain ES modules, no bundler. |
 | `shells/vscode` | The VS Code extension: shows `web` in an editor tab and in the bottom panel. |
 | `shells/claude-code` | The Claude Code plugin: `/touch-grass:open`, a nudge when a usage limit stops Claude, and a status line segment. |
+| `shells/intellij` | The JetBrains plugin: shows `web` in a tool window through the IDE's embedded browser, with a status bar widget and a settings page. |
 | `shells/herdr` | The Herdr mod: a panel with your level, streak, stamps and badges, and command palette entries that open the meadow in a pane. |
 | `docs/prototype` | The plan page and the browser sketch the design was tuned in. Open `index.html`. |
 
@@ -100,10 +114,23 @@ attaches the built `touch-grass.vsix`. See [shells/vscode](shells/vscode/README.
 To try the page in a browser, serve `web/` with any static file server and open `index.html`
 (`?renderer=software&frameRate=30` tries the fallback).
 
+## The JetBrains plugin
+
+```bash
+scripts/build-web.sh
+(cd shells/intellij && ./gradlew buildPlugin)     # build/distributions/touch-grass-<version>.zip
+```
+
+Install the zip with **Settings | Plugins | Install Plugin from Disk...**. The same meadow as in VS
+Code, in a **Touch Grass** tool window, with your level and streak in the status bar and settings
+under **Tools | Touch Grass**. It works in any JetBrains IDE from 2025.3. See
+[shells/intellij](shells/intellij/README.md), which also says plainly what has not been tested yet.
+
 ## The Claude Code plugin
 
 ```
-/plugin install touch-grass --marketplace sashveer-ramjathan/touch-grass
+/plugin marketplace add sashveer-ramjathan/touch-grass
+/plugin install touch-grass@touch-grass
 ```
 
 `/touch-grass:open` opens the meadow in VS Code if the extension is installed, otherwise the terminal
@@ -130,6 +157,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 scripts/build-web.sh                              # WebAssembly core and bindings into web/pkg
 (cd shells/vscode && npm ci && npm run check:web && npm test)
 (cd shells/vscode && npm run test:integration)    # opens the meadow inside a real VS Code
+(cd shells/intellij && ./gradlew test buildPlugin verifyPluginStructure)   # the JetBrains plugin
 sh shells/claude-code/tests/run.sh                # the Claude Code plugin's scripts
 sh scripts/tests/install.sh                       # the install script (scripts	estsinstall.ps1 on Windows)
 node shells/herdr/tests/check.mjs                 # the Herdr mod, against the core's rules
@@ -145,15 +173,16 @@ container instead, for example `scripts/in-docker.sh cargo test --workspace`, or
 
 ## Releases
 
-Set the version in `Cargo.toml` (`[workspace.package]`), `shells/vscode/package.json` and
-`shells/claude-code/.claude-plugin/plugin.json`, then push a tag that matches it:
+Set the version in `Cargo.toml` (`[workspace.package]`), `shells/vscode/package.json`,
+`shells/claude-code/.claude-plugin/plugin.json` and
+`shells/intellij/src/main/resources/META-INF/plugin.xml`, then push a tag that matches it:
 
 ```bash
 git tag v0.1.0 && git push origin v0.1.0
 ```
 
 The `release` workflow builds `touchgrass` for Linux, Windows and both kinds of Mac, packages the VS
-Code extension, and publishes them with checksums as a GitHub release. Running the workflow by hand
+Code extension and the JetBrains plugin, and publishes them with checksums as a GitHub release. Running the workflow by hand
 (Actions, release, Run workflow) builds the same files and attaches them to the run without
 publishing. Either way each job installs what it has just packed with the install script and runs
 it. The programs are not code-signed yet, so a managed Windows machine or macOS Gatekeeper may
@@ -176,5 +205,5 @@ refuse to run them; the install scripts say so when that happens.
 - [ ] **M2 Grass in VS Code:** GPU renderer on the WebAssembly core, software fallback, the extension with settings, shared progress and a status bar item and an integration test that opens it inside a real VS Code.
 - [x] **M3 The world:** twelve regions and their animals' behaviour, live weather for a city in the VS Code view and the terminal app, and the opt-in lookup of your city from your IP address.
 - [x] **M4 The game:** shared state file (hosts open at once fold each other's progress in), tools, XP, friendship, the calm meter and deep breaths, badges, a stamp for each region earned by what that place is known for, five quests a region and three a day, the field guide in the VS Code view and the terminal app (`G`), and bonus XP for a break taken while Claude is at its limit.
-- [ ] **M5 IntelliJ, the Herdr panel and the Claude Code plugin:** the Claude Code plugin with `/touch-grass:open`, the limit nudge and the status line segment (done); the Herdr mod with a stats panel and command palette entries that open the meadow (done); IntelliJ (to do).
-- [ ] **M6 Polish:** the weekly recap, as a card to copy or save from the field guide and as `touchgrass recap` (done); sound in the VS Code and browser views, off until turned on (done); install scripts for macOS, Linux and Windows (done); first tagged release (to do).
+- [ ] **M5 IntelliJ, the Herdr panel and the Claude Code plugin:** the Claude Code plugin with `/touch-grass:open`, the limit nudge and the status line segment (done); the Herdr mod with a stats panel and command palette entries that open the meadow (done); the JetBrains plugin with the meadow in a tool window, a status bar widget and settings (built and unit-tested; trying it in a running IDE is to do).
+- [ ] **M6 Polish:** the weekly recap, as a card to copy or save from the field guide and as `touchgrass recap` (done); sound in the VS Code and browser views, off until turned on (done); install scripts for macOS, Linux and Windows, and install instructions an agent can follow (done); first tagged release (to do).

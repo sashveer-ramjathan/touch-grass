@@ -1,0 +1,8 @@
+<!-- The plugin's icon in the plugin list: the same four blades, in a green that shows on light and dark. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="-2 -2 28 28" fill="none" stroke="#4CAF50" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4 21c0-5 .5-9-1-12" />
+  <path d="M9 21c0-7 1-12 4-17" />
+  <path d="M14 21c0-5 1.5-9 5-11" />
+  <path d="M19 21c0-3 .5-5 2-6" />
+  <path d="M2 21h20" />
+</svg>

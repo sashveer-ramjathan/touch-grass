@@ -1,0 +1,3 @@
+# The Windows wrapper script needs Windows line endings; the wrapper jar is not text.
+*.bat text eol=crlf
+*.jar binary

@@ -1,0 +1,8 @@
+<!-- The tool window icon on a dark theme. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#AFB1B3" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4 21c0-5 .5-9-1-12" />
+  <path d="M9 21c0-7 1-12 4-17" />
+  <path d="M14 21c0-5 1.5-9 5-11" />
+  <path d="M19 21c0-3 .5-5 2-6" />
+  <path d="M2 21h20" />
+</svg>

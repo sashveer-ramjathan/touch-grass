@@ -1,0 +1,26 @@
+<!-- What the plugin is and what it adds to the IDE: a tool window with the meadow, a status bar
+     widget and a settings page. It needs nothing beyond the platform, so it runs in every JetBrains IDE. -->
+<idea-plugin>
+  <id>dev.touchgrass.intellij</id>
+  <name>Touch Grass</name>
+  <version>0.1.0</version>
+  <vendor>Touch Grass</vendor>
+  <description><![CDATA[
+    Go outside without leaving your editor. A small meadow in a tool window: move the pointer through
+    the grass and it bends, hold the button to press it flat, and the animal that lives there comes
+    closer the gentler you are. The status bar shows your level and streak. Progress is shared with
+    the Touch Grass terminal app and the VS Code extension.
+  ]]></description>
+
+  <depends>com.intellij.modules.platform</depends>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <toolWindow id="Touch Grass" anchor="bottom" icon="/icons/grass.svg" canCloseContents="false"
+                factoryClass="dev.touchgrass.intellij.MeadowToolWindowFactory"/>
+    <statusBarWidgetFactory id="dev.touchgrass.status" order="last"
+                            implementation="dev.touchgrass.intellij.StatusWidgetFactory"/>
+    <applicationConfigurable parentId="tools" id="dev.touchgrass.settings" displayName="Touch Grass"
+                             instance="dev.touchgrass.intellij.SettingsPage"/>
+    <notificationGroup id="Touch Grass" displayType="BALLOON"/>
+  </extensions>
+</idea-plugin>

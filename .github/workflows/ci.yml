@@ -89,6 +89,41 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts/tests/install.ps1
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+  intellij:
+    name: JetBrains plugin
+    runs-on: ubuntu-latest
+    env:
+      TOUCHGRASS_TOOLS: /home/runner/.cache/touch-grass-tools
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Cache the wasm-bindgen tool
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.TOUCHGRASS_TOOLS }}
+          key: wasm-bindgen-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - name: Build the WebAssembly core into web/pkg
+        run: bash scripts/build-web.sh
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          # Gradle's downloads, among them the IDE the plugin is compiled against.
+          cache: gradle
+          cache-dependency-path: |
+            shells/intellij/*.gradle.kts
+            shells/intellij/gradle.properties
+            shells/intellij/gradle/wrapper/gradle-wrapper.properties
+      - name: Test, build and check the plugin
+        working-directory: shells/intellij
+        run: ./gradlew test buildPlugin verifyPluginStructure --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: touch-grass-intellij
+          path: shells/intellij/build/distributions/*.zip
+          if-no-files-found: error
+
   web:
     name: web bundle and VS Code extension
     runs-on: ubuntu-latest

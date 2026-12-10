@@ -1,7 +1,7 @@
 name: release
 
-# Pushing a tag like v0.1.0 builds the terminal app for Linux, Windows and macOS and the VS Code
-# extension, and publishes them as a GitHub release. Running it by hand builds the same files and
+# Pushing a tag like v0.1.0 builds the terminal app for Linux, Windows and macOS, the VS Code
+# extension and the JetBrains plugin, and publishes them as a GitHub release. Running it by hand builds the same files and
 # attaches them to the run, without publishing anything.
 
 on:
@@ -34,10 +34,12 @@ jobs:
           version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml)
           extension=$(jq -r .version shells/vscode/package.json)
           plugin=$(jq -r .version shells/claude-code/.claude-plugin/plugin.json)
-          echo "workspace $version, extension $extension, plugin $plugin, ref $GITHUB_REF"
+          intellij=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' shells/intellij/src/main/resources/META-INF/plugin.xml)
+          echo "workspace $version, extension $extension, plugin $plugin, JetBrains plugin $intellij, ref $GITHUB_REF"
           [ -n "$version" ] || { echo "::error::no version in Cargo.toml"; exit 1; }
           [ "$version" = "$extension" ] || { echo "::error::Cargo.toml says $version but shells/vscode/package.json says $extension"; exit 1; }
           [ "$version" = "$plugin" ] || { echo "::error::Cargo.toml says $version but the Claude Code plugin says $plugin"; exit 1; }
+          [ "$version" = "$intellij" ] || { echo "::error::Cargo.toml says $version but the JetBrains plugin says $intellij"; exit 1; }
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::tag $GITHUB_REF_NAME does not match version $version"; exit 1
           fi
@@ -152,10 +154,51 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  intellij:
+    name: JetBrains plugin
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      TOUCHGRASS_TOOLS: /home/runner/.cache/touch-grass-tools
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Cache the wasm-bindgen tool
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.TOUCHGRASS_TOOLS }}
+          key: wasm-bindgen-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - name: Build the WebAssembly core into web/pkg
+        run: bash scripts/build-web.sh
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          # Gradle's downloads, among them the IDE the plugin is compiled against.
+          cache: gradle
+          cache-dependency-path: |
+            shells/intellij/*.gradle.kts
+            shells/intellij/gradle.properties
+            shells/intellij/gradle/wrapper/gradle-wrapper.properties
+      - name: Test and build
+        working-directory: shells/intellij
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          ./gradlew test buildPlugin verifyPluginStructure --console=plain
+          mkdir -p ../../dist
+          mv "build/distributions/touch-grass-$VERSION.zip" "../../dist/touch-grass-intellij-$VERSION.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: intellij
+          path: dist/*
+          if-no-files-found: error
+
   publish:
     name: publish the release
     if: github.ref_type == 'tag'
-    needs: [version, terminal, vscode]
+    needs: [version, terminal, vscode, intellij]
     runs-on: ubuntu-latest
     permissions:
       contents: write

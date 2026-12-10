@@ -14,15 +14,13 @@ Waiting on Claude is a natural moment to touch grass. This plugin ties the two t
 ## Install
 
 ```
-/plugin install touch-grass --marketplace sashveer-ramjathan/touch-grass
-```
-
-or, from a clone of this repository:
-
-```
-/plugin marketplace add /path/to/touch-grass
+/plugin marketplace add sashveer-ramjathan/touch-grass
 /plugin install touch-grass@touch-grass
 ```
+
+From a clone of this repository, give its path to the first command in place of
+`sashveer-ramjathan/touch-grass`. Outside a session the same two are `claude plugin marketplace add ...`
+and `claude plugin install touch-grass@touch-grass`.
 
 The repository is private, so Claude Code uses your own git credentials to fetch it. On Windows the
 plugin's scripts need Git Bash, which Claude Code normally uses already.

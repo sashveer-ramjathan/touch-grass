@@ -1,0 +1,7 @@
+# Build output. The copy of ../../web that the plugin ships is made there too (build/generated/web).
+/build/
+# Gradle's and the Kotlin compiler's own working folders.
+/.gradle/
+/.kotlin/
+# Where the IntelliJ Platform Gradle Plugin keeps what it downloads for this project.
+/.intellijPlatform/
