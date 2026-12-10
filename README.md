@@ -130,8 +130,8 @@ sh scripts/install.sh
 powershell -ExecutionPolicy Bypass -File scripts/install.ps1
 ```
 
-Downloads the release with `gh`, checks it against the
-checksums, installs it and runs it once.
+Downloads the latest release, checks it against the
+checksums, installs it and runs it once. Run it again to update.
 
 </td><td>
 
@@ -190,8 +190,8 @@ Prints one frame as text and exits. Or open
 </td></tr>
 </table>
 
-The repository is private, so downloads need the [GitHub CLI](https://cli.github.com) signed in as
-someone with access. The programs are not code-signed yet: a managed Windows machine or macOS
+Or, with no clone at all, `curl -fsSL https://raw.githubusercontent.com/sashveer-ramjathan/touch-grass/main/scripts/install.sh | sh`
+(read it first; that is good manners with any script from the internet). The programs are not code-signed yet: a managed Windows machine or macOS
 Gatekeeper may refuse to run the terminal program, and the install scripts say so when that happens.
 
 ## The world
@@ -512,7 +512,7 @@ Each shell has its own README: [vscode](shells/vscode/README.md) ·
 | Automated tests | More than 200 |
 | Operating systems it is tested on | 3 |
 | Places it runs | 5 |
-| Diagrams in this README | 6 |
+| Diagrams in this README | 7 |
 | Blades of real grass harmed | 0 |
 | Times the author could have just gone outside | Not tracked, for the author's protection |
 
@@ -567,7 +567,8 @@ sh scripts/tests/install.sh                       # the install script (scripts/
 ```
 
 `rust-toolchain.toml` pins the toolchain, its components and the WebAssembly target.
-[AGENTS.md](AGENTS.md) lists what is easy to get wrong.
+[AGENTS.md](AGENTS.md) lists what is easy to get wrong, and [CONTRIBUTING.md](CONTRIBUTING.md) says how
+to send a change.
 
 > [!TIP]
 > On a managed Windows machine a security policy may stop freshly compiled programs from running
@@ -576,20 +577,41 @@ sh scripts/tests/install.sh                       # the install script (scripts/
 > `scripts/in-docker.sh cargo run --release -p grass-tui` to play there.
 > `shells/intellij/in-docker.sh` does the same for Gradle.
 
-### Releasing
+### Versions and releases
 
-Set the version in `Cargo.toml` (`[workspace.package]`), `shells/vscode/package.json`,
-`shells/claude-code/.claude-plugin/plugin.json` and
-`shells/intellij/src/main/resources/META-INF/plugin.xml`, then push a tag that matches it:
+Nobody types a version number. Pull requests are squash-merged and their titles are
+[conventional commits](https://www.conventionalcommits.org), and that is all the release needs:
 
-```bash
-git tag v0.1.0 && git push origin v0.1.0
+```mermaid
+flowchart LR
+    PR["Pull request<br/>fix: ... or feat: ..."] -- "squash merge" --> M["main"]
+    M --> RP["Release pull request<br/>next version + changelog,<br/>kept up to date"]
+    RP -- "you merge it" --> B["Build 4 terminal targets,<br/>the .vsix, the plugin zip"]
+    B --> R(["GitHub release<br/>+ checksums + update feed"])
+    R --> U["Marketplace, Open VSX<br/>(when tokens are set)"]
 ```
 
-The `release` workflow builds `touchgrass` for Linux, Windows and both kinds of Mac, packages the VS
-Code extension and the JetBrains plugin, and publishes them with checksums as a GitHub release.
-Running the workflow by hand (Actions, release, Run workflow) builds the same files and attaches
-them to the run without publishing.
+| Title | Next version |
+|---|---|
+| `fix: ...` | patch: 0.1.0 to 0.1.1 |
+| `feat: ...` | minor: 0.1.0 to 0.2.0 |
+| `feat!: ...` or a `BREAKING CHANGE:` footer | major, once past 1.0 (minor before it) |
+| `docs:` `test:` `ci:` `chore:` `refactor:` | none on its own |
+
+The release pull request also carries the version to every file that holds it (Cargo, the
+extension, both plugins); `node scripts/version.mjs check` fails CI if they ever disagree. Merging
+it builds everything first and only then publishes, so a release is never half-empty. Running the
+`release` workflow by hand builds the same files and attaches them to the run without publishing.
+
+### Staying up to date
+
+| Where | How a new version reaches you |
+|---|---|
+| Terminal | Run the install script again |
+| VS Code | Automatic from the Marketplace or Open VSX, once it is published there; by hand from the `.vsix` until then |
+| JetBrains IDEs | Automatic, if you add the [update feed](INSTALL.md#jetbrains-ides) as a plugin repository |
+| Claude Code | `claude plugin update touch-grass@touch-grass`, or auto-update for the marketplace |
+| Herdr | `git pull` and run `shells/herdr/install.sh` again |
 
 ## Decisions
 
@@ -604,7 +626,7 @@ them to the run without publishing.
 
 ## Roadmap
 
-- [x] **M0 Repository and pipelines:** private repo, workspace, CI on Linux, Windows and macOS, release pipeline.
+- [x] **M0 Repository and pipelines:** the repository, workspace, CI on Linux, Windows and macOS, release pipeline.
 - [ ] **M1 Grass in the terminal:** live `touchgrass` with brushing, cutting, regrowth, wind, weather and one animal (done); checking mouse-motion reporting inside Herdr, VS Code and JetBrains terminals (to do).
 - [x] **M2 Grass in VS Code:** GPU renderer on the WebAssembly core, software fallback, the extension with settings, shared progress, a status bar item and an integration test that opens it inside a real VS Code.
 - [x] **M3 The world:** twelve regions and their animals' behaviour, live weather for a city, and the opt-in lookup of your city from your IP address.

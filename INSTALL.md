@@ -33,8 +33,8 @@ Rules that hold throughout:
   the install. They inherit your environment. Run the Check commands and ask the person to open it.
 - **Send nothing about the person anywhere.** No step here needs a name, an e-mail address or a
   location. Live weather is optional and is set up by the person, in the meadow.
-- The repository is **private**. Downloads need the GitHub CLI signed in as someone with access
-  (`gh auth status`). Do not ask for, print or store a token.
+- **Downloads are public and need no account.** Nothing here needs a token: do not ask for one,
+  print one or store one.
 - **Windows has two shells.** Lines marked `sh` or `bash` need Git Bash (Git for Windows), not
   PowerShell; lines marked `powershell` need PowerShell. Write paths with forward slashes, which
   both accept. When you give the person a path, give the Windows form (`cygpath -w` in Git Bash).
@@ -56,10 +56,11 @@ two `touchgrass` has to be on the PATH.
 ## From a release
 
 ```sh
-gh release list --repo sashveer-ramjathan/touch-grass --limit 5
+curl -fsSLI -o /dev/null -w '%{url_effective}\n' https://github.com/sashveer-ramjathan/touch-grass/releases/latest
 ```
 
-If that lists nothing, there is no release yet: go to [From source](#from-source). A release holds:
+If the address that prints ends in `/releases/tag/v<version>`, that is the latest release. If it
+ends in `/releases`, there is no release yet: go to [From source](#from-source). A release holds:
 
 | File | For |
 | --- | --- |
@@ -69,6 +70,7 @@ If that lists nothing, there is no release yet: go to [From source](#from-source
 | `touchgrass-<version>-x86_64-pc-windows-msvc.zip` | Terminal, Windows |
 | `touch-grass-<version>.vsix` | VS Code and its forks |
 | `touch-grass-intellij-<version>.zip` | JetBrains IDEs |
+| `updatePlugins.xml` | A feed a JetBrains IDE reads to update the plugin by itself |
 | `SHA256SUMS` | The checksum of each file above |
 
 There is no build for Linux on ARM: build the terminal program from source there. Windows on ARM
@@ -98,7 +100,19 @@ powershell -ExecutionPolicy Bypass -File scripts/install.ps1 -AddToPath    # and
 `-ExecutionPolicy Bypass` applies to that one run only. If a company policy still refuses to run the
 script, stop and say so; do not change the policy.
 
-Both download with `gh`, check the checksum, install, and run the program once. If the person has
+Both download the release over HTTPS (no account, no GitHub CLI), check the checksum, install, and
+run the program once. Without a clone, the same scripts run straight from GitHub:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/sashveer-ramjathan/touch-grass/main/scripts/install.sh | sh
+```
+
+```powershell
+irm https://raw.githubusercontent.com/sashveer-ramjathan/touch-grass/main/scripts/install.ps1 | iex
+```
+
+Piping a script from the internet into a shell runs whatever it says, so read it first if the
+person has not said they trust this repository, and prefer the clone when there is one. If the person has
 the release files already, pass the folder with `--from DIR` (`-From DIR`) and nothing is downloaded.
 The scripts say when the folder is not on the PATH. Adding it is the person's choice: ask, then use
 `-AddToPath` on Windows, or add `export PATH="$HOME/.local/bin:$PATH"` to their shell profile.
@@ -147,7 +161,15 @@ sha256sum --check --ignore-missing SHA256SUMS      # macOS: shasum -a 256 --chec
 In PowerShell, use the block under VS Code with `touch-grass-intellij-*.zip` as the pattern and
 without its last line.
 
-Then the person installs it, because the IDE has to do this itself: **Settings | Plugins**, the gear
+For updates that arrive by themselves, the person can instead add this address under **Settings |
+Plugins**, the gear icon, **Manage Plugin Repositories...**, and then install Touch Grass from the
+Marketplace tab like any other plugin:
+
+```
+https://github.com/sashveer-ramjathan/touch-grass/releases/latest/download/updatePlugins.xml
+```
+
+Otherwise the person installs the zip, because the IDE has to do this itself: **Settings | Plugins**, the gear
 icon, **Install Plugin from Disk...**, choose the zip (do not unpack it), restart the IDE, and open
 **View | Tool Windows | Touch Grass**. Tell them the full path of the zip, in the form their system
 uses (`C:\Users\...` on Windows, not `/c/Users/...`).
@@ -271,8 +293,19 @@ when it runs; see [If something is blocked](#if-something-is-blocked).
   `~/.local/state/touch-grass/state.json` on Linux (under `$XDG_STATE_HOME` if that is set).
   `TOUCHGRASS_STATE` moves it for everything except the Herdr panel. Installing or updating never
   touches it.
-- **To update**, run the same steps again; each replaces what is there. For Claude Code it is
-  `claude plugin marketplace update touch-grass` and then `claude plugin update touch-grass@touch-grass`.
+- **To update**, run the same steps again; each replaces what is there. What updates by itself:
+
+  | Platform | How it updates |
+  |---|---|
+  | Terminal | Run the install script again. It always fetches the latest release |
+  | VS Code and forks | By itself if it was installed from the Marketplace or Open VSX; a `.vsix` installed by hand is replaced by installing the newer one |
+  | JetBrains IDEs | By itself if the update feed above was added as a plugin repository; otherwise install the newer zip |
+  | Herdr | `git pull`, then `sh shells/herdr/install.sh` again |
+  | Claude Code | `claude plugin marketplace update touch-grass`, then `claude plugin update touch-grass@touch-grass`; or turn on auto-update for the marketplace in `/plugin` |
+
+  Versions follow semantic versioning: a change in the last number is a fix, in the middle one a
+  new feature, in the first one something that may need a step from the person. Read the release
+  notes before moving across a first-number change.
 - **To remove**: delete the `touchgrass` program; `code --uninstall-extension touch-grass.touch-grass`;
   remove the plugin in the JetBrains plugin settings; `sh shells/herdr/install.sh --remove`;
   `claude plugin uninstall touch-grass@touch-grass` and `claude plugin marketplace remove touch-grass`.
@@ -290,8 +323,8 @@ when it runs; see [If something is blocked](#if-something-is-blocked).
 - **macOS says the program cannot be opened.** Files fetched with `gh` or `curl` are not
   quarantined, so this usually means it was downloaded with a browser. Install it with
   `scripts/install.sh` instead; removing the quarantine flag by hand is the person's call, not yours.
-- **`gh` says "not found" or 404.** The repository is private: the signed-in account needs access
-  (`gh auth status` shows which account that is).
+- **A download says 404.** There is no release yet, or none with that version, or no build for
+  this kind of machine: look at the releases page, and build from source if need be.
 - **`touchgrass: command not found`** right after installing. The folder is not on the PATH, or the
   terminal was open before it was added. Open a new terminal, or run it by its full path.
 - **The meadow is blank in VS Code or a JetBrains IDE.** It falls back to software drawing when the

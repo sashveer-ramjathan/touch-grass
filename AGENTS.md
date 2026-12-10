@@ -48,10 +48,11 @@ Things that are easy to get wrong here:
 - **A message between the page and a host exists in three places**: `web/host.js`,
   `shells/vscode/src/extension.ts` and `shells/intellij` (`Messages.kt`, `Meadows.kt`). Change them
   together.
-- **The version is in four files** and the release workflow refuses a tag unless they agree:
-  `Cargo.toml` (`[workspace.package]`), `shells/vscode/package.json`,
-  `shells/claude-code/.claude-plugin/plugin.json` and
-  `shells/intellij/src/main/resources/META-INF/plugin.xml`.
+- **Never edit a version number.** The release pull request sets it from the pull request titles
+  merged since the last release, and `scripts/version.mjs` copies it to every file that carries
+  it. `node scripts/version.mjs check` says whether they agree.
+- **A pull request title is a conventional commit** (`feat(web): ...`, `fix(core): ...`): it
+  becomes the commit on `main`, the changelog line and the version bump.
 - **No network by default.** The only requests are live weather (Open-Meteo) and "Find me" (GeoJS),
   both started by the player. Do not add telemetry or another host without being asked.
 - **Never launch an editor, an IDE or Herdr from your shell**, and do not run plain `touchgrass`
