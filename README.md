@@ -55,8 +55,9 @@ npm run package                           # touch-grass.vsix
 code --install-extension touch-grass.vsix
 ```
 
-**Touch Grass: Open the Meadow** in the command palette opens it as a tab; the **Touch Grass** tab in
-the bottom panel keeps a small one next to the terminal. Settings (`touchGrass.*`) choose 30 or 60
+The grass icon in the activity bar opens the meadow in the side bar; **Touch Grass: Open the Meadow**
+in the command palette opens it as a tab; the **Touch Grass** tab in the bottom panel keeps a small
+one next to the terminal. Settings (`touchGrass.*`) choose 30 or 60
 frames a second or the display's rate, the GPU or software drawing, and the region. If the machine
 cannot keep up, the meadow thins its grass instead of dropping frames.
 
@@ -76,6 +77,7 @@ cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 scripts/build-web.sh                              # WebAssembly core and bindings into web/pkg
 (cd shells/vscode && npm ci && npm run check:web && npm test)
+(cd shells/vscode && npm run test:integration)    # opens the meadow inside a real VS Code
 ```
 
 `rust-toolchain.toml` pins the toolchain, components and the WebAssembly target.
@@ -115,7 +117,7 @@ may refuse to run them.
 
 - [x] **M0 Repository and pipelines:** private repo, workspace, CI on Linux, Windows and macOS, release pipeline.
 - [ ] **M1 Grass in the terminal:** live `touchgrass` with brushing, cutting, regrowth, wind, weather and one animal (done); checking mouse-motion reporting inside Herdr, VS Code and JetBrains terminals (to do).
-- [ ] **M2 Grass in VS Code:** GPU renderer on the WebAssembly core, software fallback, the extension with settings, shared progress and a status bar item (done, checked in a browser under the webview's security policy); trying the packaged extension inside VS Code itself (to do).
+- [ ] **M2 Grass in VS Code:** GPU renderer on the WebAssembly core, software fallback, the extension with settings, shared progress and a status bar item and an integration test that opens it inside a real VS Code.
 - [ ] **M3 The world:** twelve regions and their animals' behaviour, live weather for a typed city in the VS Code view (done); live weather in the terminal app, and the opt-in lookup of your city from your IP address (to do).
 - [ ] **M4 The game:** shared state file, tools, calm meter, quests, XP, friendship, field guide, badges.
 - [ ] **M5 IntelliJ, the Herdr panel and the Claude Code plugin.**

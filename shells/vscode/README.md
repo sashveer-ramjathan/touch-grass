@@ -4,6 +4,7 @@ A meadow in your editor. Move the pointer through the grass and it bends; hold t
 it flat. Each region has an animal that comes closer the gentler you are.
 
 - **Touch Grass: Open the Meadow** in the command palette opens it as an editor tab.
+- The grass icon in the activity bar opens it in the side bar.
 - The **Touch Grass** tab in the bottom panel keeps a small meadow next to the terminal.
 - The status bar shows your level and streak; clicking it opens the meadow.
 

@@ -9,7 +9,21 @@ import { type Summary, readSummary, statusText } from './summary';
 
 const SUMMARY_KEY = 'summary';
 
-export function activate(context: vscode.ExtensionContext): void {
+/** What a meadow says once it has drawn its first frame. */
+export interface Started {
+  renderer: string;
+  blades: number;
+  level: number;
+}
+
+/** What `activate` returns, for the integration test. */
+export interface Api {
+  /** Settles when the next meadow to open has drawn a frame, or has failed to start. */
+  nextStart(): Promise<Started>;
+}
+
+export function activate(context: vscode.ExtensionContext): Api {
+  const waiting: { resolve(started: Started): void; reject(error: Error): void }[] = [];
   const media = vscode.Uri.joinPath(context.extensionUri, 'media');
   const file = statePath();
   const open = new Set<vscode.Webview>();
@@ -45,8 +59,15 @@ export function activate(context: vscode.ExtensionContext): void {
       scriptUri: webview.asWebviewUri(vscode.Uri.joinPath(media, 'main.js')).toString(),
     });
     open.add(webview);
-    const listening = webview.onDidReceiveMessage(async (message: { type?: unknown; json?: unknown; summary?: unknown }) => {
-      if (message.type === 'ready') {
+    const listening = webview.onDidReceiveMessage(async (message: Record<string, unknown>) => {
+      if (message.type === 'started') {
+        const started = { renderer: String(message.renderer), blades: Number(message.blades), level: Number(message.level) };
+        for (const waiter of waiting.splice(0)) waiter.resolve(started);
+      } else if (message.type === 'failed') {
+        const problem = `The meadow could not start: ${String(message.message).slice(0, 300)}`;
+        warn(problem);
+        for (const waiter of waiting.splice(0)) waiter.reject(new Error(problem));
+      } else if (message.type === 'ready') {
         const loaded = file ? await loadState(file) : { progress: '', problem: 'No folder to keep progress in was found, so it will not be saved.' };
         if (loaded.problem) warn(loaded.problem);
         void webview.postMessage({ type: 'init', progress: loaded.progress, settings: settings() });
@@ -82,18 +103,25 @@ export function activate(context: vscode.ExtensionContext): void {
         panel = undefined;
       });
     }),
-    vscode.window.registerWebviewViewProvider('touchGrass.meadow', {
-      resolveWebviewView(view) {
-        const attached = attach(view.webview);
-        view.onDidDispose(() => attached.dispose());
-      },
-    }),
+    // The same meadow behind the activity bar icon and in the bottom panel.
+    ...['touchGrass.side', 'touchGrass.meadow'].map((id) =>
+      vscode.window.registerWebviewViewProvider(id, {
+        resolveWebviewView(view) {
+          const attached = attach(view.webview);
+          view.onDidDispose(() => attached.dispose());
+        },
+      }),
+    ),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (!event.affectsConfiguration('touchGrass')) return;
       showStatus(readSummary(context.globalState.get(SUMMARY_KEY)));
       for (const webview of open) void webview.postMessage({ type: 'settings', settings: settings() });
     }),
   );
+
+  return {
+    nextStart: () => new Promise<Started>((resolve, reject) => waiting.push({ resolve, reject })),
+  };
 }
 
 export function deactivate(): void {}

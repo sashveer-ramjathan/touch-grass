@@ -97,6 +97,15 @@ export function saveProgress(json, summary) {
   }
 }
 
+/**
+ * Tells the host how starting went, so it can say so if the meadow could not start. A browser tab
+ * has nobody to tell.
+ * @param {{ type: 'started', renderer: string, blades: number, level: number } | { type: 'failed', message: string }} news
+ */
+export function report(news) {
+  vscode?.postMessage(news);
+}
+
 /** @returns {View} */
 export function loadView() {
   try {

@@ -321,6 +321,7 @@ export async function start(root) {
   let slowWindows = 0;
   let fps = 0;
   let statsAt = 0;
+  let reported = false;
 
   /** @param {number} now */
   function frame(now) {
@@ -376,6 +377,10 @@ export async function start(root) {
       spriteBox: { x: rx - SPRITE.ox, y: ry - hop - SPRITE.oy, w: SPRITE.w, h: SPRITE.h },
     });
     air.draw(dt, meadow.wind(), pal, clock);
+    if (!reported) {
+      reported = true;
+      host.report({ type: 'started', renderer: renderer.kind, blades: blades.length / 8, level: game.level() });
+    }
 
     frames++;
     if (now - windowStart >= 1000) {

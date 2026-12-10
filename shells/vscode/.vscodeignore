@@ -1,6 +1,8 @@
 src/**
 scripts/**
 out/test/**
+out/integration/**
+.vscode-test/**
 node_modules/**
 tsconfig.json
 package-lock.json

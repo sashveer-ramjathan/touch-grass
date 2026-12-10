@@ -36,6 +36,13 @@
       }
     ],
     "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "touchGrassSide",
+          "title": "Touch Grass",
+          "icon": "resources/grass.svg"
+        }
+      ],
       "panel": [
         {
           "id": "touchGrass",
@@ -45,6 +52,13 @@
       ]
     },
     "views": {
+      "touchGrassSide": [
+        {
+          "type": "webview",
+          "id": "touchGrass.side",
+          "name": "Meadow"
+        }
+      ],
       "touchGrass": [
         {
           "type": "webview",
@@ -114,11 +128,13 @@
     "compile": "tsc -p .",
     "check:web": "tsc -p ../../web/jsconfig.json",
     "test": "tsc -p . && node --test \"out/test/*.test.js\"",
+    "test:integration": "npm run media && tsc -p . && node out/integration/launch.js",
     "package": "npm run media && npm run compile && vsce package --no-dependencies --skip-license --out touch-grass.vsix"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/vscode": "~1.90.0",
+    "@vscode/test-electron": "^2.4.0",
     "@vscode/vsce": "^3.0.0",
     "typescript": "^5.6.0"
   }

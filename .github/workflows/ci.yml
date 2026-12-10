@@ -80,6 +80,9 @@ jobs:
           npm run check:web
           npm test
           npm run package
+      - name: Open the meadow inside a real VS Code
+        working-directory: shells/vscode
+        run: xvfb-run -a npm run test:integration
       - name: Report the sizes
         run: |
           {
