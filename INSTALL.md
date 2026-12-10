@@ -35,6 +35,9 @@ Rules that hold throughout:
   location. Live weather is optional and is set up by the person, in the meadow.
 - The repository is **private**. Downloads need the GitHub CLI signed in as someone with access
   (`gh auth status`). Do not ask for, print or store a token.
+- **Windows has two shells.** Lines marked `sh` or `bash` need Git Bash (Git for Windows), not
+  PowerShell; lines marked `powershell` need PowerShell. Write paths with forward slashes, which
+  both accept. When you give the person a path, give the Windows form (`cygpath -w` in Git Bash).
 
 ## Platforms
 
@@ -47,7 +50,8 @@ Rules that hold throughout:
 | [Claude Code](#claude-code) | A plugin: `/touch-grass:open`, a nudge when a usage limit stops Claude | Claude Code; works best with the terminal program or the VS Code extension |
 
 All of them share one progress file, so the level and streak are the same everywhere. They can be
-installed in any combination.
+installed in any combination. Herdr and Claude Code start the terminal program by name, so for those
+two `touchgrass` has to be on the PATH.
 
 ## From a release
 
@@ -67,8 +71,12 @@ If that lists nothing, there is no release yet: go to [From source](#from-source
 | `touch-grass-intellij-<version>.zip` | JetBrains IDEs |
 | `SHA256SUMS` | The checksum of each file above |
 
-There is no build for Linux on ARM or Windows on ARM: build the terminal program from source there.
-The extension and the plugin are the same file on every system.
+There is no build for Linux on ARM: build the terminal program from source there. Windows on ARM
+gets the Intel/AMD build, which runs under emulation. The extension and the plugin are the same file
+on every system.
+
+Download into a new, empty folder each time (`gh` will not overwrite a file that is already there),
+somewhere the person can find it again, such as `~/Downloads/touch-grass-<version>`.
 
 ### Terminal
 
@@ -83,9 +91,12 @@ sh scripts/install.sh --to /some/folder  # somewhere else
 Windows (PowerShell):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\install.ps1               # into %LOCALAPPDATA%\Programs\touch-grass
-powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -AddToPath    # and put that folder on the user PATH
+powershell -ExecutionPolicy Bypass -File scripts/install.ps1               # into %LOCALAPPDATA%\Programs\touch-grass
+powershell -ExecutionPolicy Bypass -File scripts/install.ps1 -AddToPath    # and put that folder on the user PATH
 ```
+
+`-ExecutionPolicy Bypass` applies to that one run only. If a company policy still refuses to run the
+script, stop and say so; do not change the policy.
 
 Both download with `gh`, check the checksum, install, and run the program once. If the person has
 the release files already, pass the folder with `--from DIR` (`-From DIR`) and nothing is downloaded.
@@ -99,14 +110,25 @@ agent's shell: it is a full-screen program that waits for a person. Tell them to
 ### VS Code, Cursor, Windsurf, VSCodium
 
 ```sh
-mkdir -p /tmp/touch-grass && cd /tmp/touch-grass
+dir="$HOME/Downloads/touch-grass-$(date +%Y%m%d-%H%M%S)" && mkdir -p "$dir" && cd "$dir"
 gh release download --repo sashveer-ramjathan/touch-grass --pattern 'touch-grass-*.vsix' --pattern SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS      # macOS: shasum -a 256 --check --ignore-missing SHA256SUMS
-code --install-extension touch-grass-*.vsix --force
+code --install-extension "$(ls touch-grass-*.vsix)" --force
 ```
 
-On Windows use a scratch folder under `$env:TEMP`, and compare `Get-FileHash` with the line in
-`SHA256SUMS`. For a fork, use its own command in place of `code`: `cursor`, `windsurf` or `codium`.
+In PowerShell:
+
+```powershell
+$dir = Join-Path $env:USERPROFILE "Downloads\touch-grass-$(Get-Date -Format yyyyMMdd-HHmmss)"
+New-Item -ItemType Directory $dir | Out-Null; Set-Location $dir
+gh release download --repo sashveer-ramjathan/touch-grass --pattern 'touch-grass-*.vsix' --pattern SHA256SUMS
+$file = Get-ChildItem touch-grass-*.vsix
+$want = (Select-String -Path SHA256SUMS -Pattern ([regex]::Escape($file.Name))).Line.Split(' ')[0]
+if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $want) { throw 'checksum mismatch: stop' }
+code --install-extension $file.FullName --force
+```
+
+For a fork, use its own command in place of `code`: `cursor`, `windsurf` or `codium`.
 If the command is not found, the editor's command line tool is not on the PATH; the person can
 install the file from inside the editor instead (Extensions view, `...` menu, **Install from VSIX**).
 
@@ -117,14 +139,18 @@ command palette. Settings are under `touchGrass.*`; see [shells/vscode](shells/v
 ### JetBrains IDEs
 
 ```sh
-mkdir -p /tmp/touch-grass && cd /tmp/touch-grass
+dir="$HOME/Downloads/touch-grass-$(date +%Y%m%d-%H%M%S)" && mkdir -p "$dir" && cd "$dir"
 gh release download --repo sashveer-ramjathan/touch-grass --pattern 'touch-grass-intellij-*.zip' --pattern SHA256SUMS
-sha256sum --check --ignore-missing SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS      # macOS: shasum -a 256 --check --ignore-missing SHA256SUMS
 ```
+
+In PowerShell, use the block under VS Code with `touch-grass-intellij-*.zip` as the pattern and
+without its last line.
 
 Then the person installs it, because the IDE has to do this itself: **Settings | Plugins**, the gear
 icon, **Install Plugin from Disk...**, choose the zip (do not unpack it), restart the IDE, and open
-**View | Tool Windows | Touch Grass**. Tell them the full path of the zip.
+**View | Tool Windows | Touch Grass**. Tell them the full path of the zip, in the form their system
+uses (`C:\Users\...` on Windows, not `/c/Users/...`).
 
 **Check:** you cannot check this from a shell. Ask the person whether the tool window shows the
 meadow. This plugin has been built and unit-tested but, as of its first version, not yet tried in a
@@ -134,7 +160,8 @@ running IDE; if it does not work, say so plainly and point them at
 ### Herdr
 
 Herdr shows the meadow by running the terminal program in a pane, so install [Terminal](#terminal)
-first. Then, from this repository:
+first and make sure `touchgrass` is on the PATH (ask, then add it; Herdr sees a new PATH only after
+the person restarts it). Then, from this repository (on Windows, in Git Bash):
 
 ```sh
 sh shells/herdr/install.sh            # copies the mod into ~/.config/herdr-app/mods/touch-grass
@@ -149,6 +176,9 @@ from your shell.
 
 **Check:** the script ends with `check passed`. If `herdr-app` is not on the PATH it says the mod was
 not checked, which is fine; Herdr loads a new mod at once and reports problems in `herdr-app status`.
+If the script says there is no mods folder, Herdr is not installed or has never been started: tell
+the person, and do not create the folder yourself. The panel reads the progress file from its usual
+place and does not follow `TOUCHGRASS_STATE`.
 
 ### Claude Code
 
@@ -160,9 +190,13 @@ claude plugin marketplace add sashveer-ramjathan/touch-grass
 claude plugin install touch-grass@touch-grass
 ```
 
-From a clone, give the clone's path in place of `sashveer-ramjathan/touch-grass`. Inside Claude Code
-the same two commands are `/plugin marketplace add ...` and `/plugin install touch-grass@touch-grass`.
-The person then runs `/reload-plugins` or starts a new session.
+Prefer the repository name, so the plugin keeps working if the clone moves; Claude Code fetches it
+with the person's git credentials (`gh auth setup-git` sets those up from the GitHub CLI's sign-in,
+and changes their git configuration, so ask first). If that is not possible, give the clone's path in
+its place, with forward slashes. Inside Claude Code the same two commands are
+`/plugin marketplace add ...` and `/plugin install touch-grass@touch-grass`. The person then runs
+`/reload-plugins` or starts a new session. Installing records the plugin in
+`~/.claude/settings.json`; that is expected and needs no separate question.
 
 `/touch-grass:open` opens the meadow in VS Code if the extension is installed, otherwise the
 terminal program in a new window, so install one of those too. The nudge at a usage limit shows in
@@ -171,6 +205,8 @@ the status line, which a plugin cannot set for itself: adding it means editing
 [shells/claude-code](shells/claude-code/README.md).
 
 **Check:** `claude plugin list` shows `touch-grass`. On Windows the plugin's scripts need Git Bash.
+Do not run `/touch-grass:open` yourself to test it: it opens a window. For the terminal fallback,
+`touchgrass` has to be on the PATH.
 
 ## From source
 
@@ -183,46 +219,66 @@ gh repo clone sashveer-ramjathan/touch-grass && cd touch-grass
 
 | To build | You need |
 | --- | --- |
-| The terminal program | Rust (`rustup`; the toolchain is pinned by `rust-toolchain.toml`) |
+| The terminal program | Rust (`rustup`), and on Windows the Visual Studio C++ Build Tools |
 | The VS Code extension | Rust, and Node 22 or later |
 | The JetBrains plugin | Rust, and JDK 21 |
 
 If something is missing, tell the person what and how to get it (https://rustup.rs,
-https://nodejs.org); do not install toolchains without asking. Where freshly compiled programs are
-not allowed to run on the machine itself, Docker does every build below: put `scripts/in-docker.sh`
-in front of the Rust commands and `shells/intellij/in-docker.sh` in front of the Gradle ones. The
-Linux program that Docker builds only runs on Linux, so on such a Windows or Mac machine the
-extension and the plugin can be built this way but the terminal program has to come from a release.
+https://nodejs.org); do not install toolchains without asking. Run these from the repository's top
+folder; on Windows, in Git Bash.
 
 ```sh
+rustup toolchain install          # the pinned toolchain and the WebAssembly target, from rust-toolchain.toml
+
 # The terminal program, into ~/.cargo/bin
 cargo install --path crates/grass-tui --locked
 
 # The VS Code extension
-scripts/build-web.sh
+bash scripts/build-web.sh
 (cd shells/vscode && npm ci && npm run package && code --install-extension touch-grass.vsix --force)
 
 # The JetBrains plugin: shells/intellij/build/distributions/touch-grass-<version>.zip
-scripts/build-web.sh
+bash scripts/build-web.sh
 (cd shells/intellij && ./gradlew buildPlugin)
 ```
 
 `scripts/build-web.sh` compiles the simulation to WebAssembly into `web/pkg`, which the extension
-and the plugin both ship; run it once before either. The first Gradle run downloads an IDE to
-compile against (more than a gigabyte). Herdr and Claude Code are installed straight from the
-clone, as in their sections above. Then run the same **Check** as for a release.
+and the plugin both ship; run it once before either. Always run `npm run package` before installing:
+a `touch-grass.vsix` left in the folder from an earlier build is out of date. The first Gradle run
+downloads an IDE to compile against (more than a gigabyte). Herdr and Claude Code are installed
+straight from the clone, as in their sections above. Then run the same **Check** as for a release.
+
+### When the machine will not run what it builds
+
+On a managed machine a build can fail with "Access is denied" on a build script, or a program you
+have just built can be blocked. That is a security policy: stop, tell the person, and ask whether to
+build in Docker instead. With Docker, nothing compiled runs on the machine itself:
+
+```sh
+scripts/in-docker.sh scripts/build-web.sh                   # the WebAssembly core, into web/pkg
+(cd shells/vscode && npm ci && npm run package)             # Node is not affected; then install the .vsix as above
+shells/intellij/in-docker.sh ./gradlew buildPlugin          # the JetBrains plugin
+```
+
+The terminal program cannot be had this way: what Docker builds stays inside the container, and is a
+Linux program in any case. On such a machine it has to come from a release, and may still be blocked
+when it runs; see [If something is blocked](#if-something-is-blocked).
 
 ## After installing
 
 - **Progress** lives in one file that every platform shares: `%APPDATA%\touch-grass\state.json` on
   Windows, `~/Library/Application Support/touch-grass/state.json` on macOS,
-  `~/.local/state/touch-grass/state.json` on Linux. `TOUCHGRASS_STATE` moves it. Installing or
-  updating never touches it.
-- **To update**, run the same steps again; each replaces what is there.
+  `~/.local/state/touch-grass/state.json` on Linux (under `$XDG_STATE_HOME` if that is set).
+  `TOUCHGRASS_STATE` moves it for everything except the Herdr panel. Installing or updating never
+  touches it.
+- **To update**, run the same steps again; each replaces what is there. For Claude Code it is
+  `claude plugin marketplace update touch-grass` and then `claude plugin update touch-grass@touch-grass`.
 - **To remove**: delete the `touchgrass` program; `code --uninstall-extension touch-grass.touch-grass`;
   remove the plugin in the JetBrains plugin settings; `sh shells/herdr/install.sh --remove`;
-  `claude plugin uninstall touch-grass@touch-grass`. Delete the progress folder only if the person
-  asks you to: it is their level, streak and stamps.
+  `claude plugin uninstall touch-grass@touch-grass` and `claude plugin marketplace remove touch-grass`.
+  Three things are left behind that only the person should decide on, so ask about each: the folder
+  `-AddToPath` put on the PATH, the `statusLine` entry in `~/.claude/settings.json` (it stops working
+  once the plugin is gone), and the progress folder, which is their level, streak and stamps.
 
 ## If something is blocked
 
