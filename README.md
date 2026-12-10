@@ -1,155 +1,403 @@
-# Touch Grass
+<div align="center">
 
-Go outside without leaving your editor. A small meadow you can brush, cut and water, with weather from
-where you are and an animal that gets used to you, for VS Code, JetBrains IDEs, Herdr, Claude Code
-and the terminal.
+<img src="docs/images/banner.svg" alt="Touch Grass: go outside without leaving your editor" width="100%">
 
-**Status:** early. The terminal meadow, the VS Code extension, the Claude Code plugin and the Herdr
-panel work. The JetBrains plugin builds and passes its tests but has not yet been tried in a
-running IDE.
+**A small meadow you can brush, cut and water**, with real weather from a city you choose and an
+animal that gets used to you.<br>
+For VS Code, JetBrains IDEs, Herdr, Claude Code and the terminal. One Rust core underneath all of them.
+
+[![ci](https://github.com/sashveer-ramjathan/touch-grass/actions/workflows/ci.yml/badge.svg)](https://github.com/sashveer-ramjathan/touch-grass/actions/workflows/ci.yml)
+![Rust 2024](https://img.shields.io/badge/Rust-2024%20edition-b7410e)
+![WebAssembly](https://img.shields.io/badge/WebAssembly-core-654ff0)
+![VS Code extension](https://img.shields.io/badge/VS%20Code-extension-007acc)
+![JetBrains plugin](https://img.shields.io/badge/JetBrains-plugin-fe315d)
+![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)
+![Windows, macOS, Linux](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-4f9644)
+
+[Install](#install) · [The world](#the-world) · [The game](#the-game) · [How it works](#how-it-works) · [Project tree](#project-tree) · [Develop](#develop) · [Roadmap](#roadmap)
+
+<img src="docs/images/demo.png" alt="The meadow on the Cape Peninsula: grass leaning in a breeze and a dassie that has come over to the hand" width="88%">
+
+</div>
+
+> [!NOTE]
+> **Status: early.** The terminal meadow, the VS Code extension, the Claude Code plugin and the
+> Herdr panel work. The JetBrains plugin builds and passes its tests but has not yet been tried in a
+> running IDE. There is no tagged release yet, so installing means building from source for now.
+
+## What you get
+
+| | |
+|---|---|
+| 🌾 **Grass that answers your hand** | Thousands of blades on springs. Brush them, press them flat, cut them, water them, and watch them grow back |
+| 🌍 **Twelve real places** | From the Highveld to Hokkaido, each with its own grass, light and resident animal |
+| 🌦️ **The real sky** | Type a city and the meadow copies its weather, wind direction and time of day |
+| 🦔 **An animal that learns you** | Keep still and it comes over. Stroke it and it trusts you. Rush it and it bolts, curls up or pounces, as its species does |
+| 🏅 **A reason to come back** | Levels, a daily streak, quests, a stamp to earn in every region, thirteen badges and a weekly recap card |
+| 🧘 **A break that pays** | A calm meter, deep breaths, and bonus XP for stepping outside while Claude is at its usage limit |
+| 🔌 **Everywhere you work** | One progress file shared by the editor, the IDE, the terminal and Herdr, so your level and streak follow you |
+| 🪶 **Light and private** | No account, no telemetry. No network at all unless you ask for live weather |
 
 ## Install
 
 The quickest way is to let your coding agent do it. Open this repository in Claude Code, Codex,
 Cursor, Copilot, Gemini CLI or another agent and say, naming the platform you want:
 
-> Read INSTALL.md and install Touch Grass for VS Code.
+> *"Read INSTALL.md and install Touch Grass for VS Code."*
 
-[INSTALL.md](INSTALL.md) is written for agents and people alike: every platform (the terminal, VS
-Code and its forks, JetBrains IDEs, Herdr, Claude Code), from a release or from source, with a check
-for each. [AGENTS.md](AGENTS.md) tells an agent how to work on the code.
+[INSTALL.md](INSTALL.md) is written for agents and people alike: every platform, from a release or
+from source, with a check for each. By hand, the short version is:
 
-## Layout
-
-| Path | What it is |
-| --- | --- |
-| `crates/grass-core` | The simulation: blades, wind, tools, regions, the resident animal and saved progress. No I/O, no clock, no rendering. |
-| `crates/grass-tui` | `touchgrass`, the terminal app: a live, mouse-driven meadow drawn in braille. |
-| `crates/grass-wasm` | The core compiled to WebAssembly for the VS Code and IntelliJ views. |
-| `web` | The meadow as a web page: a WebGL renderer (with a 2D canvas fallback) on the WebAssembly core. Plain ES modules, no bundler. |
-| `shells/vscode` | The VS Code extension: shows `web` in an editor tab and in the bottom panel. |
-| `shells/claude-code` | The Claude Code plugin: `/touch-grass:open`, a nudge when a usage limit stops Claude, and a status line segment. |
-| `shells/intellij` | The JetBrains plugin: shows `web` in a tool window through the IDE's embedded browser, with a status bar widget and a settings page. |
-| `shells/herdr` | The Herdr mod: a panel with your level, streak, stamps and badges, and command palette entries that open the meadow in a pane. |
-| `docs/prototype` | The plan page and the browser sketch the design was tuned in. Open `index.html`. |
-
-Each host (the VS Code extension, the IntelliJ plugin, the Herdr mod, the Claude Code plugin) is a
-thin shell under `shells/` around one of the two renderers. Hosts share one progress file, so the
-level and streak are the same everywhere.
-
-## The terminal meadow
-
-Install the released program (once there is a release; the repository is private, so downloading
-needs the [GitHub CLI](https://cli.github.com), signed in):
+<table>
+<tr><th>Terminal</th><th>VS Code, Cursor, Windsurf</th></tr>
+<tr valign="top"><td>
 
 ```bash
-sh scripts/install.sh                                              # macOS and Linux, into ~/.local/bin
-powershell -ExecutionPolicy Bypass -File scriptsinstall.ps1      # Windows, into %LOCALAPPDATA%Programs	ouch-grass
+# macOS and Linux, into ~/.local/bin
+sh scripts/install.sh
+
+# Windows
+powershell -ExecutionPolicy Bypass -File scripts/install.ps1
 ```
 
-Both take a version (`--version 0.1.0`, `-Version 0.1.0`), another place to install to (`--to`,
-`-To`), and a folder of release files you downloaded yourself (`--from`, `-From`). They check the
-file against the release's checksums before unpacking it, and run it once to make sure it starts.
-On Windows, `-AddToPath` also puts the folder on your PATH.
+Downloads the release with `gh`, checks it against the
+checksums, installs it and runs it once.
 
-Or run it from source:
-
-```bash
-cargo run --release -p grass-tui                  # open the meadow where you were last
-cargo run --release -p grass-tui -- mara storm    # pick a region and weather
-cargo run --release -p grass-tui -- --fps 60      # frame rate, 5 to 240 (default 30)
-cargo run --release -p grass-tui -- --ascii       # for fonts without braille
-cargo run --release -p grass-tui -- --city Reykjavik   # the real weather, wind and light there
-```
-
-Move the mouse to brush the grass. Hold the button to press it flat, or to cut or water it with the
-other tools. Keep your hand still and the animal that lives there may come over; stroke it and it
-learns to trust you; move too fast and it reacts the way its species does.
-
-| Key | What it does |
-| --- | --- |
-| `1` `2` `3` | Hand, shears, watering can (the can unlocks at level 2) |
-| `r` / `R` | Next / previous region |
-| `w` `t` `d` | Change the weather, the time of day, the wind direction |
-| `l` | Go back to the live weather, after changing any of those by hand |
-| `g` | The field guide: quests, stamps, regions and badges |
-| arrows, space | Move and press the hand without a mouse |
-| `q` | Leave (progress is saved) |
-
-`touchgrass stats` shows your progress and where it is saved; `TOUCHGRASS_STATE` moves the file.
-`touchgrass recap` shows your last seven days: the days you were out, what you brushed and earned.
-`touchgrass preview [region] [weather] [--braille]` prints one frame as plain text.
-
-`--city NAME` (or `TOUCHGRASS_CITY`) makes the meadow copy the real weather, wind direction and time
-of day over that city, refreshed every quarter of an hour; `--locate` does the same for the city
-your public IP address suggests. `touchgrass weather CITY` looks the sky up once and prints it, to
-check that it can be had. The city name goes to [Open-Meteo](https://open-meteo.com) (no account or
-key); `--locate` makes one request to [GeoJS](https://www.geojs.io), which sees your IP address as
-any site you visit does. Without those options the terminal app makes no network requests.
-
-## The meadow in VS Code
-
-```bash
-scripts/build-web.sh                      # the WebAssembly core into web/pkg
-cd shells/vscode
-npm ci
-npm run package                           # touch-grass.vsix
-code --install-extension touch-grass.vsix
-```
-
-The grass icon in the activity bar opens the meadow in the side bar; **Touch Grass: Open the Meadow**
-in the command palette opens it as a tab; the **Touch Grass** tab in the bottom panel keeps a small
-one next to the terminal. Settings (`touchGrass.*`) choose 30 or 60
-frames a second or the display's rate, the GPU or software drawing, and the region. If the machine
-cannot keep up, the meadow thins its grass instead of dropping frames.
-
-Choose **Live weather** in the weather picker and start typing a city: matching places are suggested
-as you type. The meadow then shows the real weather, wind direction and time of day there, refreshed
-every quarter of an hour. What you type in the city box goes to [Open-Meteo](https://open-meteo.com)
-(no account or key) and nothing else does; until you choose live weather the meadow makes no network
-requests. **Find me**, next to the city box, fills the city in from your public IP address: it asks
-[GeoJS](https://www.geojs.io) once, only when you press it. Weather data by Open-Meteo.com. Every CI run on `main`
-attaches the built `touch-grass.vsix`. See [shells/vscode](shells/vscode/README.md).
-
-To try the page in a browser, serve `web/` with any static file server and open `index.html`
-(`?renderer=software&frameRate=30` tries the fallback).
-
-## The JetBrains plugin
+</td><td>
 
 ```bash
 scripts/build-web.sh
-(cd shells/intellij && ./gradlew buildPlugin)     # build/distributions/touch-grass-<version>.zip
+cd shells/vscode
+npm ci && npm run package
+code --install-extension touch-grass.vsix
 ```
 
-Install the zip with **Settings | Plugins | Install Plugin from Disk...**. The same meadow as in VS
-Code, in a **Touch Grass** tool window, with your level and streak in the status bar and settings
-under **Tools | Touch Grass**. It works in any JetBrains IDE from 2025.3. See
-[shells/intellij](shells/intellij/README.md), which also says plainly what has not been tested yet.
+Then **Touch Grass: Open the Meadow** in the command
+palette, or the grass icon in the activity bar.
 
-## The Claude Code plugin
+</td></tr>
+<tr><th>JetBrains IDEs</th><th>Claude Code</th></tr>
+<tr valign="top"><td>
+
+```bash
+scripts/build-web.sh
+cd shells/intellij && ./gradlew buildPlugin
+```
+
+**Settings | Plugins | Install Plugin from Disk...**, pick
+the zip in `build/distributions`, restart.
+
+</td><td>
 
 ```
 /plugin marketplace add sashveer-ramjathan/touch-grass
 /plugin install touch-grass@touch-grass
 ```
 
-`/touch-grass:open` opens the meadow in VS Code if the extension is installed, otherwise the terminal
-app in a new window. When a usage limit stops Claude, the status line says it is time to touch grass
-and when the limit resets; an option opens the meadow by itself instead. See
-[shells/claude-code](shells/claude-code/README.md) for the status line set-up.
+Then `/touch-grass:open`. The status line set-up is in
+[shells/claude-code](shells/claude-code/README.md).
 
-## The Herdr mod
+</td></tr>
+<tr><th>Herdr</th><th>Just looking</th></tr>
+<tr valign="top"><td>
 
 ```bash
 sh shells/herdr/install.sh
 ```
 
-In Herdr the meadow is the terminal app in a pane. The mod adds two command palette entries: one
-splits the focused pane and runs `touchgrass` in it, the other opens a small panel with your level,
-streak, stamps, badges and today's quests, which updates when any meadow saves. It reads the shared
-progress file and writes nothing. See [shells/herdr](shells/herdr/README.md).
+Needs the terminal program on your PATH. Adds two command
+palette entries; see [shells/herdr](shells/herdr/README.md).
 
-## Build and test
+</td><td>
+
+```bash
+touchgrass preview mara breeze --braille
+```
+
+Prints one frame as text and exits. Or open
+`docs/prototype/index.html` for the original browser sketch.
+
+</td></tr>
+</table>
+
+The repository is private, so downloads need the [GitHub CLI](https://cli.github.com) signed in as
+someone with access. The programs are not code-signed yet: a managed Windows machine or macOS
+Gatekeeper may refuse to run the terminal program, and the install scripts say so when that happens.
+
+## The world
+
+<img src="docs/images/regions.png" alt="Six meadows: Iceland in the snow at night, the Maasai Mara at dusk, the Highveld in a storm, Hokkaido in the rain, the Swiss Alps at dawn and Rottnest Island by day" width="100%">
+
+Twelve regions, each with its own grass (height, density, stiffness, seed heads), an animal that
+lives there, and a stamp you earn by doing the thing that place is known for.
+
+| Region | Who lives there | Its stamp | How you earn it |
+|---|---|---|---|
+| Highveld, South Africa | meerkat | Storm caller | Brush 1,000 blades in a storm |
+| Cape Peninsula, South Africa | dassie | Tablecloth layer | Brush 1,000 blades in a breeze |
+| Maasai Mara, Kenya | serval | Tall friend | Water 150 blades |
+| Cotswolds, England | hedgehog | Clock blower | Take a deep breath |
+| Scottish Highlands | red squirrel | Monster spotter | Brush 1,000 blades at night |
+| South Iceland | arctic fox | Geyser waker | Brush 1,000 blades in the snow |
+| Swiss Alps | marmot | Bell ringer | Brush 1,000 blades at dawn |
+| Hokkaido, Japan | fox | Blossom shaker | Brush 1,000 blades in the rain |
+| Orkhon Valley, Mongolia | pika | Guest of the ger | Make friends with the pika |
+| Great Plains, USA | prairie dog | Mill spinner | Cut 300 blades |
+| Patagonia, Argentina | armadillo | Condor spotter | Take 2 deep breaths |
+| Rottnest Island, Australia | quokka | Lamp lighter | Brush 1,000 blades at dusk |
+
+Five kinds of weather (clear, breeze, rain, storm, snow) and four times of day (dawn, day, dusk,
+night). Pick them by hand, or give a city and let the real sky decide: the meadow asks
+[Open-Meteo](https://open-meteo.com) for the weather, wind direction and daylight there and refreshes
+every quarter of an hour.
+
+## The game
+
+<img src="docs/images/guide.png" alt="The field guide: this week's recap card, today's quests, the region's quests and the regions visited" width="88%">
+
+- **Three tools.** The hand brushes and presses, the shears cut, and the watering can (from level 2)
+  waters.
+- **The resident.** Keep your hand still and it may come over. Stroke it gently and trust builds, and
+  that trust is remembered per region. Move too fast and a meerkat goes down its burrow, a hedgehog
+  curls up, a serval pounces. The quokka is simply friendly.
+- **Calm.** Slow, steady movement fills the calm meter and thrashing drains it. A full meter is a
+  deep breath, which pays more than anything else and which some stamps ask for.
+- **Quests.** Three new ones a day and five for each region. Finish all five in a region and its
+  stamp turns gold.
+- **The field guide** (`G`) shows quests, stamps, regions and badges, and **this week's recap**: a
+  card you can copy or save as a picture.
+- **Sound** is synthesized (wind, rain, the brush of grass, a purr) and stays off until you turn it on (`M`).
+
+<div align="center">
+<img src="docs/images/recap-card.png" alt="The weekly recap card: outside 5 days of the last 7, with a bar for each day and the week's totals" width="62%">
+</div>
+
+### In the terminal
+
+The same meadow drawn in braille, driven by the mouse, at 30 frames a second by default.
+
+```text
+                                                            ●
+    ⡀         ⢀     ⢀       ⢀                   ⢀     ⢀   ⡀   ⡀ ⢆  ⡄
+ ⢠⢀⡰⠁⢠⡀⢰  ⢰⢀⠆ ⡌⡆⣠⠄⡠⢠⠈⣆ ⢀⠄⡀⢀⢀⣼⢀⢀⡀⢀  ⢀⠠⡀⣀⡆⡠  ⢀⡄⡀⢀⢀⣾ ⡀⣠⡄ ⢸ ⣦⠸⣳⡠⢀⣢⣷ ⣸⢀⡆⣱⣣⢸⡀⠠⣀⣴⢤⡀⣴⣆
+⢀⣼⣼⢁⣤⣾⡧⣞⣶⣾⣿⣞⣍⣼⣡⣯⣧⣴⣽⣾⢧⢷⣼⣥⣿⣴⣯⢾⣸⣮⣾⣿⢥⣠⣶⣿⣦⡗⡝⣼⠰⣴⣳⣁⣱⣿⣮⣏⣿⣇⣼⣿⣷⢾⣿⣼⣿⡶⣿⣷⣽⡿⣗⣶⢿⣿⣿⣿⣿⢿⡇⣀⣗⣧⣽⣟⣿⡿
+⢸⣯⣷⣏⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⣿⣷⣿⡿⣽⣟⣿⣿⡟⢾⢿⣿⡟⣟⢿⣷⢿⢽⣾⣧⢿⣟⡿⣼⣻⡾⣜⣿⡷⣹⡏⣿⣿⣺⣿⡿⣾⣿⣿⢺⣿⣿⣿⣿⣿⣿⣿⢿⣿⣿⣽⣧⣿⣿⣿⢸⣿⣿⢿⣿⣿⣿⣿⡿
+⠸⣿⠗⢪⣟⢷⢋⣿⣿⣷⣿⣿⢿⣇⢟⡿⡫⣳⣿⢝⡿⢼⡵⢿⡿⢽⡷⡿⡿⡇⣜⣿⠟⡇⣸⢴⡗⣟⡣⡿⢊⡿⢍⢟⣗⣻⣹⣹⣿⡏⣿⡿⣏⡟⣿⡏⡿⣿⣿⠻⡟⣿⣿⢻⣿⣿⡏⡟⢿⣿⣿⡿⢸⡟⣿⢟⢾⣽
+⢨⡏ ⡿⢉⢧⣾⣿⣹⠎⢰⣿⣿⣿⣾⢇⠟⡾⡣⠏⡡⣿⠕⡹⣒⡺⣯⡷⢟⠯⢯⣿⠶⢹⠕⠉⣠⡧⣺⣏⡥⢶⠞⠉⡾▗▖⢻⣿⡷⡽⡇⣿⢡⣿⢹⡇⣿⣿ ⣿⡇⣿⠈⡏⣿⠹⡇⣾⡇⣿⠃⡿⠁⣿⠃⢸⡏
+⡺⡇⡼⠃⣸⢟⢏⢯⡇ ⣿⠇⣿⢱⡽ ⣾⠕⣑⢾⠞⡹⠟⠪⣴⢞⣝⣊⣡⣴⣕⡲⣵⣳⣶⣿⣟⡫⣭⣴⣦⣼⡰⠝⠒••  ⣡⣷⡏⣿⡜⡇⢸⢱⠇⣿ ⢻ ⣿⢸⢀⣿ ⢱⣿⠇⣿⢸⠃⢀⣿ ⢸⣧
+⠃⡿ ⢀⡏ ⠸⡎⠃⢠⡟ ⢹⡎⢁⠎⠁⣜⠕⠁⠭⣔⡶⠿⢿⣿⢶⣻⢾⢛⣺⣟⢿⡿⠷⣮⣿⣋⣛⣝⣛⣻⣏⡹⡭⣊⢵⡟⢹⢸ ⠁⣿⠁⡇⢸⢸ ⠸ ⣼ ⢹⠈⡸⡇ ⣼⠁ ⢸⡜ ⢸⡇ ⡎⡏
+⠰⠁ ⠞  ⠰⠁ ⠐⠁ ⠠⠃  ⠔⠁⡠⠔⠉⠤⠒⠞⠓⠒⠚⠛⠉⠽⢞⠲⡪⠛⠻⠭⠛⠲⢟⠛⠳⣿⣍⣿⡏ ⠚  ⠝  ⠸ ⠇ ⠇   ⠇  ⠠⠃  ⠃  ⠰⠁ ⠸ ⠠⠃
+Maasai Mara, Kenya  ·  1.5°S 35.1°E  ·  breeze  ·  a serval lives here
+```
+
+```bash
+touchgrass                      # open the meadow where you were last
+touchgrass mara storm           # pick a region and weather
+touchgrass --city Reykjavik     # the real weather, wind and light there
+touchgrass --locate             # the same, for the city your public IP address suggests
+touchgrass --fps 60             # frame rate, 5 to 240
+touchgrass --ascii              # for fonts without braille
+touchgrass stats                # your progress and where it is saved
+touchgrass recap                # your last seven days
+touchgrass weather Wellington   # look the sky up once and print it
+```
+
+| Key | Does | Key | Does |
+|---|---|---|---|
+| `1` `2` `3` | hand, shears, watering can | `g` | field guide |
+| `r` / `R` | next / previous region | `l` | back to the live weather |
+| `w` `t` `d` | weather, time of day, wind direction | `m` | sound (editor and browser views) |
+| arrows, `Space` | move and press without a mouse | `q` | leave (progress is saved) |
+
+## How it works
+
+### One core, two renderers, five hosts
+
+The rules of the game live in one place. `grass-core` is pure Rust with no I/O, no clock and no
+drawing: you hand it a time step and where the hand is, and it tells you where every blade is and
+what just happened. Everything else is a way of showing that.
+
+```mermaid
+flowchart TB
+    subgraph core["grass-core · pure Rust, no I/O"]
+        direction LR
+        F["Field<br/>blades on springs,<br/>wind, weather"]
+        R["Resident<br/>the animal and<br/>its trust"]
+        P["Progress<br/>XP, streak, quests,<br/>stamps, recap"]
+        F ~~~ R ~~~ P
+    end
+
+    core --> TUI["grass-tui<br/><b>touchgrass</b><br/>braille renderer"]
+    core --> WASM["grass-wasm<br/>WebAssembly + bindings"]
+    WASM --> WEB["web/<br/>WebGL renderer,<br/>2D canvas fallback"]
+
+    TUI --> T(["Terminal"])
+    TUI --> H(["Herdr pane"])
+    WEB --> V(["VS Code<br/>webview"])
+    WEB --> J(["JetBrains<br/>tool window"])
+    WEB --> B(["Browser"])
+
+    CC(["Claude Code plugin"]) -. "opens" .-> V
+    CC -. "or opens" .-> T
+    HM(["Herdr stats mod"]) -. "reads" .-> S
+
+    T & H & V & J --> S[("state.json<br/>one shared progress file")]
+```
+
+A host is a thin shell: it puts one of the two renderers on screen, saves the progress file and
+adds what its platform is good at (a status bar item, a tool window, a command palette entry). No
+shell reimplements a rule; where one needs a number, a test checks it against the core's source.
+
+### One frame
+
+```mermaid
+flowchart LR
+    I["Pointer or keys"] --> A["app.js<br/>frame loop"]
+    A -- "set_pointer, step(dt)" --> G["Game<br/>(WebAssembly)"]
+    G -- "every blade,<br/>as one flat array" --> D{"GPU<br/>available?"}
+    D -- "yes" --> GL["gl.js<br/>WebGL2, instanced blades"]
+    D -- "no" --> SW["soft.js<br/>2D canvas"]
+    GL & SW --> SC(["Screen"])
+    G -- "news: quest done,<br/>badge, stamp" --> U["ui.js toast<br/>sound.js chime"]
+    G -- "progress JSON,<br/>when it changes" --> HO["host.js"] --> SV[("save")]
+```
+
+Each blade is a small spring: the hand and the wind push it, stiffness pulls it back, cutting
+shortens it and it grows again. The simulation runs in WebAssembly and hands the renderer one flat
+array a frame, far blades first, which the GPU draws as instances of a single blade shape. If the
+machine cannot keep up, the meadow thins its grass instead of dropping frames. The terminal app runs
+the same `step` and draws the result as braille cells with `crossterm`.
+
+### One progress file, many hosts
+
+Every host reads and writes the same `state.json`, and two can be open at once. Nothing is locked.
+Instead, progress only ever grows, so two copies can always be folded together: take the larger of
+each count and the union of each set. A host looks at the file before it saves, and if another host
+got there first it folds that in and writes the result.
+
+```mermaid
+sequenceDiagram
+    participant V as VS Code meadow
+    participant F as state.json
+    participant T as Terminal meadow
+    V->>F: save (brushed 1,200 · stamp: Bell ringer)
+    Note over T: brushed 900 · badge: First friend
+    T->>F: before saving: has someone else saved?
+    F-->>T: yes, VS Code did
+    T->>T: Progress::merge → brushed 1,200 · the stamp and the badge
+    T->>F: save the merged progress
+    V->>F: next save: look first
+    F-->>V: the terminal saved
+    V->>V: merge → the same result
+```
+
+| System | Where it lives |
+|---|---|
+| Windows | `%APPDATA%\touch-grass\state.json` |
+| macOS | `~/Library/Application Support/touch-grass/state.json` |
+| Linux | `~/.local/state/touch-grass/state.json` |
+
+`TOUCHGRASS_STATE` moves it. The file keeps your totals, the last fourteen days for the recap, and
+per-region trust and quests. It never leaves your machine.
+
+### When Claude hits its limit
+
+```mermaid
+flowchart LR
+    L["A usage limit<br/>stops Claude"] --> HK["Plugin hook<br/>notes the limit"]
+    HK --> ST["Status line:<br/>time to touch grass,<br/>and when the limit resets"]
+    ST --> O{{"You run<br/>/touch-grass:open"}}
+    HK -. "if you turned<br/>auto-open on" .-> M
+    O --> M["The meadow opens<br/>VS Code, else the terminal"]
+    M --> X["A minute outside<br/>= bonus XP and the<br/>Well-timed break badge"]
+    X --> N["Claude's next finished<br/>turn clears the note"]
+```
+
+Claude Code lets a plugin's hooks act at a limit but not print, so the nudge shows in the status
+line. One limit pays once.
+
+### What touches the network
+
+| When | Goes to | What is sent |
+|---|---|---|
+| You set a city | [Open-Meteo](https://open-meteo.com) (no account or key) | The city name, then its coordinates |
+| You choose "Find me" or `--locate` | [GeoJS](https://www.geojs.io) | One request; it sees your IP address as any site does |
+| Otherwise | Nowhere | Nothing |
+
+### From commit to release
+
+```mermaid
+flowchart LR
+    C["Push or<br/>pull request"] --> CI
+    subgraph CI["ci"]
+        direction LR
+        L1["fmt + clippy"]
+        T1["tests on Linux,<br/>Windows, macOS"]
+        W1["web bundle, and the<br/>extension inside a<br/>real VS Code"]
+        P1["plugin, Herdr mod,<br/>install scripts"]
+        J1["JetBrains plugin"]
+    end
+    CI --> TAG{{"Tag v0.1.0"}}
+    TAG --> VC["Versions agree<br/>in four files?"]
+    VC --> BLD["Build for 4 targets,<br/>.vsix and plugin zip"]
+    BLD --> TRY["Install what was packed,<br/>the way a user would"]
+    TRY --> REL(["GitHub release<br/>+ SHA256SUMS"])
+```
+
+## Project tree
+
+```
+touch-grass/
+├── crates/
+│   ├── grass-core/             the simulation; game rules live here and nowhere else
+│   │   └── src/
+│   │       ├── field.rs        blades, wind, weather, tools
+│   │       ├── blade.rs        one blade: a spring that bends, is cut and regrows
+│   │       ├── resident.rs     the animal: approach, trust, how it startles
+│   │       ├── region.rs       the twelve regions and their stamps
+│   │       ├── sky.rs          real weather readings turned into the meadow's sky
+│   │       ├── look.rs         colours for each region, weather and time of day
+│   │       ├── calm.rs         the calm meter and deep breaths
+│   │       ├── quest.rs        daily and per-region quests
+│   │       ├── progress.rs     XP, levels, streak, badges, merging two saves
+│   │       ├── recap.rs        the per-day log and the weekly recap
+│   │       └── rng.rs          a small seeded random number generator
+│   ├── grass-tui/              `touchgrass`, the terminal program
+│   │   └── src/                live view, braille and ASCII canvases, guide, recap, weather, save file
+│   └── grass-wasm/             the core's WebAssembly bindings (`Game`)
+├── web/                        the meadow as a page: plain ES modules, no bundler
+│   ├── app.js                  the frame loop
+│   ├── gl.js · soft.js         the WebGL renderer and the 2D canvas fallback
+│   ├── sky.js · critter.js     the sky and the animal, drawn as vectors
+│   ├── ui.js · guide.js        the toolbar and the field guide
+│   ├── recap.js · sound.js     the recap card and the synthesized sound
+│   ├── weather.js              live weather for a city
+│   ├── host.js                 the bridge to whichever host is showing the page
+│   └── pkg/                    the built WebAssembly (generated by scripts/build-web.sh)
+├── shells/
+│   ├── vscode/                 the extension: editor tab, side bar, bottom panel, status bar
+│   ├── intellij/               the JetBrains plugin: tool window, status bar widget, settings
+│   ├── herdr/                  the Herdr mod: stats panel and command palette entries
+│   └── claude-code/            the Claude Code plugin: /touch-grass:open, limit hooks, status line
+├── scripts/
+│   ├── install.sh · install.ps1    install a release, with checksum checks
+│   ├── build-web.sh                compile the core to WebAssembly into web/pkg
+│   ├── in-docker.sh                run any build in a Linux container
+│   └── tests/                      the install scripts, tested against made-up releases
+├── docs/
+│   ├── images/                 the pictures in this README
+│   └── prototype/              the plan page and the browser sketch the design was tuned in
+├── .github/workflows/          ci.yml and release.yml
+├── .claude-plugin/             the marketplace file that makes the repository installable
+├── INSTALL.md                  install instructions an agent or a person can follow
+└── AGENTS.md                   how to work on the code (CLAUDE.md and GEMINI.md point here)
+```
+
+Each shell has its own README: [vscode](shells/vscode/README.md) ·
+[intellij](shells/intellij/README.md) · [herdr](shells/herdr/README.md) ·
+[claude-code](shells/claude-code/README.md).
+
+## Develop
 
 ```bash
 cargo test --workspace
@@ -157,21 +405,23 @@ cargo clippy --workspace --all-targets -- -D warnings
 scripts/build-web.sh                              # WebAssembly core and bindings into web/pkg
 (cd shells/vscode && npm ci && npm run check:web && npm test)
 (cd shells/vscode && npm run test:integration)    # opens the meadow inside a real VS Code
-(cd shells/intellij && ./gradlew test buildPlugin verifyPluginStructure)   # the JetBrains plugin
+(cd shells/intellij && ./gradlew test buildPlugin verifyPluginStructure)
 sh shells/claude-code/tests/run.sh                # the Claude Code plugin's scripts
-sh scripts/tests/install.sh                       # the install script (scripts	estsinstall.ps1 on Windows)
 node shells/herdr/tests/check.mjs                 # the Herdr mod, against the core's rules
+sh scripts/tests/install.sh                       # the install script (scripts/tests/install.ps1 on Windows)
 ```
 
-`rust-toolchain.toml` pins the toolchain, components and the WebAssembly target.
+`rust-toolchain.toml` pins the toolchain, its components and the WebAssembly target.
+[AGENTS.md](AGENTS.md) lists what is easy to get wrong.
 
-On a managed Windows machine, a security policy may stop freshly compiled programs from running
-("Access is denied" on a build script). `scripts/in-docker.sh` runs any command in a Linux Rust
-container instead, for example `scripts/in-docker.sh cargo test --workspace`, or
-`scripts/in-docker.sh cargo run --release -p grass-tui` to play there, and
-`scripts/in-docker.sh scripts/build-web.sh` for the WebAssembly core.
+> [!TIP]
+> On a managed Windows machine a security policy may stop freshly compiled programs from running
+> ("Access is denied" on a build script). `scripts/in-docker.sh` runs any command in a Linux Rust
+> container instead: `scripts/in-docker.sh cargo test --workspace`, or
+> `scripts/in-docker.sh cargo run --release -p grass-tui` to play there.
+> `shells/intellij/in-docker.sh` does the same for Gradle.
 
-## Releases
+### Releasing
 
 Set the version in `Cargo.toml` (`[workspace.package]`), `shells/vscode/package.json`,
 `shells/claude-code/.claude-plugin/plugin.json` and
@@ -182,17 +432,15 @@ git tag v0.1.0 && git push origin v0.1.0
 ```
 
 The `release` workflow builds `touchgrass` for Linux, Windows and both kinds of Mac, packages the VS
-Code extension and the JetBrains plugin, and publishes them with checksums as a GitHub release. Running the workflow by hand
-(Actions, release, Run workflow) builds the same files and attaches them to the run without
-publishing. Either way each job installs what it has just packed with the install script and runs
-it. The programs are not code-signed yet, so a managed Windows machine or macOS Gatekeeper may
-refuse to run them; the install scripts say so when that happens.
+Code extension and the JetBrains plugin, and publishes them with checksums as a GitHub release.
+Running the workflow by hand (Actions, release, Run workflow) builds the same files and attaches
+them to the run without publishing.
 
 ## Decisions
 
 | Question | Decision |
-| --- | --- |
-| Art style | Flat vector shapes with soft gradients, generated in code (the prototype's look). |
+|---|---|
+| Art style | Flat vector shapes with soft gradients, generated in code. No image files in the game. |
 | Location | You type a city. Looking it up from your IP address is opt-in. |
 | Herdr | The meadow is the terminal app in a pane; a small mod shows stats and opens it. |
 | Claude Code limit nudge | It offers to open the meadow; a setting can make it open unasked. |
@@ -202,8 +450,8 @@ refuse to run them; the install scripts say so when that happens.
 
 - [x] **M0 Repository and pipelines:** private repo, workspace, CI on Linux, Windows and macOS, release pipeline.
 - [ ] **M1 Grass in the terminal:** live `touchgrass` with brushing, cutting, regrowth, wind, weather and one animal (done); checking mouse-motion reporting inside Herdr, VS Code and JetBrains terminals (to do).
-- [ ] **M2 Grass in VS Code:** GPU renderer on the WebAssembly core, software fallback, the extension with settings, shared progress and a status bar item and an integration test that opens it inside a real VS Code.
-- [x] **M3 The world:** twelve regions and their animals' behaviour, live weather for a city in the VS Code view and the terminal app, and the opt-in lookup of your city from your IP address.
-- [x] **M4 The game:** shared state file (hosts open at once fold each other's progress in), tools, XP, friendship, the calm meter and deep breaths, badges, a stamp for each region earned by what that place is known for, five quests a region and three a day, the field guide in the VS Code view and the terminal app (`G`), and bonus XP for a break taken while Claude is at its limit.
-- [ ] **M5 IntelliJ, the Herdr panel and the Claude Code plugin:** the Claude Code plugin with `/touch-grass:open`, the limit nudge and the status line segment (done); the Herdr mod with a stats panel and command palette entries that open the meadow (done); the JetBrains plugin with the meadow in a tool window, a status bar widget and settings (built and unit-tested; trying it in a running IDE is to do).
-- [ ] **M6 Polish:** the weekly recap, as a card to copy or save from the field guide and as `touchgrass recap` (done); sound in the VS Code and browser views, off until turned on (done); install scripts for macOS, Linux and Windows, and install instructions an agent can follow (done); first tagged release (to do).
+- [x] **M2 Grass in VS Code:** GPU renderer on the WebAssembly core, software fallback, the extension with settings, shared progress, a status bar item and an integration test that opens it inside a real VS Code.
+- [x] **M3 The world:** twelve regions and their animals' behaviour, live weather for a city, and the opt-in lookup of your city from your IP address.
+- [x] **M4 The game:** shared state file, tools, XP, friendship, the calm meter and deep breaths, badges, a stamp for each region, five quests a region and three a day, the field guide, and bonus XP for a break taken while Claude is at its limit.
+- [ ] **M5 JetBrains, the Herdr panel and the Claude Code plugin:** the Claude Code plugin (done); the Herdr mod (done); the JetBrains plugin (built and unit-tested; trying it in a running IDE is to do).
+- [ ] **M6 Polish:** the weekly recap (done); sound (done); install scripts and install instructions an agent can follow (done); first tagged release (to do).
