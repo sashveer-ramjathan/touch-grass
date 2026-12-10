@@ -1,12 +1,15 @@
 name: release
 
-# Pushing a tag like v0.1.0 builds the terminal app for Linux, Windows and macOS, the VS Code
-# extension and the JetBrains plugin, and publishes them as a GitHub release. Running it by hand builds the same files and
-# attaches them to the run, without publishing anything.
+# Versions follow semantic versioning and nobody types one. Every push to main updates a "release"
+# pull request that holds the next version (worked out from the pull request titles merged since the
+# last release: fix = patch, feat = minor, a breaking change = major) and the changelog. Merging
+# that pull request is the release: this workflow then builds the terminal app for Linux, Windows
+# and macOS, the VS Code extension and the JetBrains plugin, and publishes them together.
+# Running it by hand builds the same files and attaches them to the run, without publishing.
 
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -21,33 +24,69 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
-  version:
-    name: check the version
+  plan:
+    name: plan the release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write        # the release pull request's branch
+      pull-requests: write   # the release pull request
+      actions: write         # starting CI on it
     outputs:
       version: ${{ steps.read.outputs.version }}
+      release: ${{ steps.read.outputs.release }}
+      build: ${{ steps.read.outputs.build }}
     steps:
       - uses: actions/checkout@v4
-      - name: Read the version, and check a tag agrees with it
+        with:
+          fetch-depth: 0
+      - name: Read the version, and decide whether this push is a release
         id: read
         run: |
-          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml)
-          extension=$(jq -r .version shells/vscode/package.json)
-          plugin=$(jq -r .version shells/claude-code/.claude-plugin/plugin.json)
-          intellij=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' shells/intellij/src/main/resources/META-INF/plugin.xml)
-          echo "workspace $version, extension $extension, plugin $plugin, JetBrains plugin $intellij, ref $GITHUB_REF"
-          [ -n "$version" ] || { echo "::error::no version in Cargo.toml"; exit 1; }
-          [ "$version" = "$extension" ] || { echo "::error::Cargo.toml says $version but shells/vscode/package.json says $extension"; exit 1; }
-          [ "$version" = "$plugin" ] || { echo "::error::Cargo.toml says $version but the Claude Code plugin says $plugin"; exit 1; }
-          [ "$version" = "$intellij" ] || { echo "::error::Cargo.toml says $version but the JetBrains plugin says $intellij"; exit 1; }
-          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match version $version"; exit 1
+          node scripts/version.mjs check
+          version=$(node scripts/version.mjs get)
+          # A release is the merge of the release pull request: its commit says so, and its version
+          # has no tag yet. Anything else on main only updates the release pull request.
+          release=false
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ -z "$(git tag -l "v$version")" ]; then
+            case "$(git log -1 --format=%s)" in "chore(main): release "*) release=true ;; esac
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          build=$release
+          [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && build=true
+          echo "version $version, release $release, build $build"
+          { echo "version=$version"; echo "release=$release"; echo "build=$build"; } >> "$GITHUB_OUTPUT"
+      - name: Open or update the release pull request
+        id: please
+        if: github.event_name == 'push' && steps.read.outputs.release != 'true'
+        uses: googleapis/release-please-action@v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          # The release itself is made below, once everything is built, so that it is never
+          # published half-empty.
+          skip-github-release: true
+      - name: Copy the new version to every file, and run CI on the pull request
+        if: steps.please.outputs.pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ fromJSON(steps.please.outputs.pr).headBranchName }}
+        run: |
+          git fetch origin "$BRANCH"
+          git checkout -B "$BRANCH" "origin/$BRANCH"
+          node scripts/version.mjs sync
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -am "chore: copy the version to every file"
+            git push origin "$BRANCH"
+          fi
+          node scripts/version.mjs check
+          # A pull request opened by a workflow does not start other workflows, so CI is started here.
+          gh workflow run ci.yml --ref "$BRANCH"
 
   terminal:
     name: terminal app (${{ matrix.os }})
-    needs: version
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -69,7 +108,7 @@ jobs:
       - name: Build and pack
         shell: bash
         env:
-          VERSION: ${{ needs.version.outputs.version }}
+          VERSION: ${{ needs.plan.outputs.version }}
           TARGETS: ${{ matrix.targets }}
         run: |
           mkdir -p dist
@@ -118,7 +157,8 @@ jobs:
 
   vscode:
     name: VS Code extension
-    needs: version
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-latest
     env:
       TOUCHGRASS_TOOLS: /home/runner/.cache/touch-grass-tools
@@ -140,7 +180,7 @@ jobs:
       - name: Test and package
         working-directory: shells/vscode
         env:
-          VERSION: ${{ needs.version.outputs.version }}
+          VERSION: ${{ needs.plan.outputs.version }}
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm run check:web
@@ -156,7 +196,8 @@ jobs:
 
   intellij:
     name: JetBrains plugin
-    needs: version
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-latest
     env:
       TOUCHGRASS_TOOLS: /home/runner/.cache/touch-grass-tools
@@ -184,7 +225,7 @@ jobs:
       - name: Test and build
         working-directory: shells/intellij
         env:
-          VERSION: ${{ needs.version.outputs.version }}
+          VERSION: ${{ needs.plan.outputs.version }}
         run: |
           ./gradlew test buildPlugin verifyPluginStructure --console=plain
           mkdir -p ../../dist
@@ -197,27 +238,63 @@ jobs:
 
   publish:
     name: publish the release
-    if: github.ref_type == 'tag'
-    needs: [version, terminal, vscode, intellij]
+    if: needs.plan.outputs.release == 'true'
+    needs: [plan, terminal, vscode, intellij]
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: write        # the tag and the release
+      pull-requests: write   # marking the release pull request as released
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
-      - name: Write the checksums
-        working-directory: dist
+      - name: Write the JetBrains update feed and the checksums
         run: |
-          sha256sum * > SHA256SUMS
-          cat SHA256SUMS
-      - name: Create the release
-        env:
-          GH_TOKEN: ${{ github.token }}
+          since=$(sed -n 's/.*sinceBuild = "\([0-9]*\)".*/\1/p' shells/intellij/build.gradle.kts)
+          [ -n "$since" ] || { echo "::error::no sinceBuild in shells/intellij/build.gradle.kts"; exit 1; }
+          # An IDE that has this file's address as a plugin repository offers each new version by itself.
+          cat > dist/updatePlugins.xml <<XML
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plugins>
+            <plugin id="dev.touchgrass.intellij" url="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/touch-grass-intellij-$VERSION.zip" version="$VERSION">
+              <idea-version since-build="$since"/>
+              <name>Touch Grass</name>
+            </plugin>
+          </plugins>
+          XML
+          cat dist/updatePlugins.xml
+          (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+      - name: Take this version's notes from the changelog
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
+          awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 || index($0, "## " v " ") == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md || true
+          [ -s notes.md ] || echo "See CHANGELOG.md." > notes.md
+          cat notes.md
+      - name: Create the release, with everything in it
+        run: |
+          gh release create "v$VERSION" dist/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Touch Grass $GITHUB_REF_NAME" \
-            --generate-notes \
-            --verify-tag
+            --target "$GITHUB_SHA" \
+            --title "Touch Grass v$VERSION" \
+            --notes-file notes.md
+      - name: Mark the release pull request as released
+        run: |
+          for number in $(gh pr list --repo "$GITHUB_REPOSITORY" --state merged --label "autorelease: pending" --json number --jq '.[].number'); do
+            gh pr edit "$number" --repo "$GITHUB_REPOSITORY" --remove-label "autorelease: pending" --add-label "autorelease: tagged"
+          done
+      - name: Publish the extension to the VS Code Marketplace (when a token is set)
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          [ -n "$VSCE_PAT" ] || { echo "no VSCE_PAT secret: not published to the Marketplace"; exit 0; }
+          npx --yes @vscode/vsce publish --packagePath "dist/touch-grass-$VERSION.vsix"
+      - name: Publish the extension to Open VSX (when a token is set)
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          [ -n "$OVSX_PAT" ] || { echo "no OVSX_PAT secret: not published to Open VSX"; exit 0; }
+          npx --yes ovsx publish "dist/touch-grass-$VERSION.vsix" --pat "$OVSX_PAT"

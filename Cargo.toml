@@ -3,7 +3,8 @@ resolver = "3"
 members = ["crates/grass-core", "crates/grass-tui", "crates/grass-wasm"]
 
 [workspace.package]
-version = "0.1.0"
+# The release workflow writes this line; scripts/version.mjs copies it to the other files.
+version = "0.1.0" # x-release-please-version
 edition = "2024"
 rust-version = "1.85"
 publish = false
