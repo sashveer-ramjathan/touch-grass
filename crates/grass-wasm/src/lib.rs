@@ -6,8 +6,8 @@
 
 use grass_core::look::Body;
 use grass_core::{
-    Badge, Blade, Calm, Field, Mood, Observation, Pointer, Progress, REGIONS, RegionId, TimeOfDay, Tool,
-    Trust, Weather,
+    Badge, Blade, Calm, Field, Mood, Observation, Pointer, Progress, Quest, REGIONS, RegionId, Scene,
+    TimeOfDay, Tool, Trust, Weather,
 };
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -25,6 +25,8 @@ pub struct Meadow {
     field: Field,
     region: RegionId,
     pointer: Option<Pointer>,
+    /// The light the page is drawing, which some stamps ask for.
+    time: TimeOfDay,
 }
 
 #[wasm_bindgen]
@@ -41,14 +43,18 @@ impl Meadow {
     ///
     /// Returns eight counts: blades brushed, cut and watered, strokes of the resident, times it was
     /// startled, the new level if the player just reached one (otherwise 0), 1 if the calm meter
-    /// just filled (a deep breath), and how many newly earned badges wait in [`Game::take_badges`].
+    /// just filled (a deep breath), and how many lines of news wait in [`Game::take_news`].
     pub fn step(&mut self, dt: f32, game: &mut Game) -> Vec<u32> {
         let events = self.field.step(dt, self.pointer);
         let speed = self.pointer.map(|pointer| pointer.vx.hypot(pointer.vy));
+        let scene = Scene {
+            weather: self.field.weather(),
+            time: self.time,
+        };
         let outcome = game
             .progress
-            .play(self.region, &events, &mut game.calm, dt, speed);
-        game.news.extend(outcome.badges);
+            .play(self.region, scene, &events, &mut game.calm, dt, speed);
+        game.news.extend(outcome.messages());
         vec![
             events.brushed,
             events.cut,
@@ -95,6 +101,18 @@ impl Meadow {
     }
 
     /// Positive blows left to right, negative right to left.
+    /// Sets the light: "dawn", "day", "dusk" or "night". Returns false for anything else.
+    #[wasm_bindgen(js_name = setTime)]
+    pub fn set_time(&mut self, time: &str) -> bool {
+        match TimeOfDay::from_slug(time) {
+            Some(time) => {
+                self.time = time;
+                true
+            }
+            None => false,
+        }
+    }
+
     #[wasm_bindgen(js_name = setWindDir)]
     pub fn set_wind_dir(&mut self, dir: f32) {
         self.field.set_wind_dir(dir);
@@ -149,6 +167,7 @@ impl Meadow {
             field,
             region,
             pointer: None,
+            time: TimeOfDay::default(),
         })
     }
 }
@@ -160,8 +179,8 @@ pub struct Game {
     fresh: bool,
     /// The calm meter. It belongs to this sitting and is not saved.
     calm: Calm,
-    /// Badges earned and not yet announced.
-    news: Vec<Badge>,
+    /// Things earned and not yet announced, one line each.
+    news: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -196,6 +215,13 @@ struct GuideRegion {
     trust: &'static str,
     /// Trust as a number, 0.0 to 1.0.
     trust_value: f32,
+    /// How the stamp is earned, and how far along it is.
+    stamp_how: String,
+    stamp_have: u64,
+    stamp_need: u64,
+    /// All five quests are finished: the stamp is gold.
+    mastered: bool,
+    quests: Vec<Quest>,
 }
 
 #[derive(Serialize)]
@@ -203,6 +229,9 @@ struct GuideRegion {
 struct Guide {
     regions: Vec<GuideRegion>,
     badges: Vec<BadgeInfo>,
+    /// Today's three quests.
+    daily: Vec<Quest>,
+    breaks: u64,
     level: u32,
     streak: u32,
     best_streak: u32,
@@ -240,15 +269,39 @@ impl Game {
         self.progress.breaths as f64
     }
 
-    /// Badges earned since this was last called, as a JSON array of `{slug, label, how, earned}`.
-    #[wasm_bindgen(js_name = takeBadges)]
-    pub fn take_badges(&mut self) -> String {
-        let news: Vec<BadgeInfo> = self
-            .news
-            .drain(..)
-            .map(|badge| BadgeInfo::of(badge, true))
-            .collect();
+    /// What was earned since this was last called, as a JSON array of lines to show the player.
+    #[wasm_bindgen(js_name = takeNews)]
+    pub fn take_news(&mut self) -> String {
+        let news = std::mem::take(&mut self.news);
         serde_json::to_string(&news).unwrap_or_default()
+    }
+
+    /// Records a break taken while Claude was at its limit; `limit` is when the limit was reached,
+    /// in seconds since 1970. Returns true if it paid: one limit pays once.
+    #[wasm_bindgen(js_name = takeBreak)]
+    pub fn take_break(&mut self, limit: f64) -> bool {
+        if !limit.is_finite() || limit < 1.0 {
+            return false;
+        }
+        let paid = self.progress.take_break(limit as u64);
+        if paid {
+            self.news
+                .push("A break while Claude is at its limit: well timed".to_owned());
+            self.news.extend(self.progress.settle().messages());
+        }
+        paid
+    }
+
+    /// Folds in progress that another host saved (the terminal app, another window). Returns false
+    /// if the text is not saved progress.
+    pub fn merge(&mut self, json: &str) -> bool {
+        match serde_json::from_str::<Progress>(json) {
+            Ok(other) => {
+                self.progress.merge(&other);
+                true
+            }
+            Err(_) => false,
+        }
     }
 
     /// The field guide as JSON: every region with whether it was visited, its stamp and how its
@@ -269,12 +322,19 @@ impl Game {
                     stamped: progress.stamps.contains(&region.id),
                     trust: progress.trust(region.id).slug(),
                     trust_value: progress.trust.get(&region.id).copied().unwrap_or(0.0),
+                    stamp_how: region.stamp_how(),
+                    stamp_have: progress.stamp_progress(region.id).0,
+                    stamp_need: progress.stamp_progress(region.id).1,
+                    mastered: progress.mastered.contains(&region.id),
+                    quests: progress.region_quests(region.id).into(),
                 })
                 .collect(),
             badges: Badge::ALL
                 .into_iter()
                 .map(|badge| BadgeInfo::of(badge, progress.badges.contains(&badge)))
                 .collect(),
+            daily: progress.daily_quests().into(),
+            breaks: progress.breaks,
             level: progress.level(),
             streak: progress.streak,
             best_streak: progress.best_streak,
@@ -301,14 +361,14 @@ impl Game {
     #[wasm_bindgen(js_name = checkIn)]
     pub fn check_in(&mut self, day: u32) -> u32 {
         let streak = self.progress.check_in(day);
-        self.news.extend(self.progress.award_badges());
+        self.news.extend(self.progress.settle().messages());
         streak
     }
 
     /// Marks a region as visited and as the last place seen. Returns true on a first visit.
     pub fn visit(&mut self, region: &str) -> bool {
         let first = RegionId::from_slug(region).is_some_and(|region| self.progress.visit(region));
-        self.news.extend(self.progress.award_badges());
+        self.news.extend(self.progress.settle().messages());
         first
     }
 
@@ -497,9 +557,10 @@ mod tests {
         }
         assert_eq!((breaths, game.breaths()), (1, 1.0));
         assert!(game.calm() < 0.2);
-        let badges = game.take_badges();
-        assert!(badges.contains(r#""slug":"deep-breath""#), "{badges}");
-        assert_eq!(game.take_badges(), "[]");
+        let news = game.take_news();
+        assert!(news.contains("Take a deep breath"), "{news}");
+        assert!(news.contains("Badge earned: Deep breath"), "{news}");
+        assert_eq!(game.take_news(), "[]");
     }
 
     #[test]
@@ -521,7 +582,48 @@ mod tests {
         );
         assert_eq!(guide["breaths"], 3);
         // Visiting with a friend already made earns that badge, and the visit hands it over.
-        assert!(game.take_badges().contains("first-friend"));
+        assert!(game.take_news().contains("Badge earned: First friend"));
+        assert_eq!(cape["quests"].as_array().unwrap().len(), 5);
+        assert_eq!(cape["stampHow"], "Brush 1,000 blades here in a breeze");
+        assert_eq!(
+            (cape["stampHave"].as_u64(), cape["stampNeed"].as_u64()),
+            (Some(0), Some(1000))
+        );
+        assert_eq!(guide["daily"].as_array().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn a_stamp_needs_the_weather_or_the_light_it_asks_for() {
+        let (mut meadow, mut game) = (meadow("alps"), Game::new(""));
+        assert!(!meadow.set_time("teatime"));
+        let brush = |meadow: &mut Meadow, game: &mut Game, frames: u32| {
+            for frame in 0..frames {
+                let x = 100.0 + (frame % 120) as f32 * 5.0;
+                meadow.set_pointer(x, 250.0, 300.0, 0.0, false, "hand");
+                meadow.step(1.0 / 60.0, game);
+            }
+            game.take_news()
+        };
+        let by_day = brush(&mut meadow, &mut game, 600);
+        assert!(!by_day.contains("Stamp earned"), "{by_day}");
+        assert!(meadow.set_time("dawn"));
+        let at_dawn = brush(&mut meadow, &mut game, 3600);
+        assert!(at_dawn.contains("Stamp earned: Bell ringer"), "{at_dawn}");
+    }
+
+    #[test]
+    fn a_break_pays_once_and_another_hosts_progress_is_folded_in() {
+        let mut game = Game::new("");
+        assert!(!game.take_break(f64::NAN));
+        assert!(game.take_break(1_800_000_000.0));
+        assert!(!game.take_break(1_800_000_000.0));
+        assert!(game.take_news().contains("Badge earned: Well-timed break"));
+
+        assert!(!game.merge("not json"));
+        assert!(game.merge(r#"{"xp":900,"brushed":5000,"stamps":["iceland"]}"#));
+        assert_eq!(game.brushed(), 5000.0);
+        assert!(game.json().contains("iceland"));
+        assert!(game.json().contains(r#""breaks": 1"#), "{}", game.json());
     }
 
     #[test]

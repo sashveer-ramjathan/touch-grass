@@ -4,7 +4,7 @@
 
 import * as vscode from 'vscode';
 import { pageHtml } from './html';
-import { loadState, looksLikeProgress, saveState, statePath } from './state';
+import { loadState, looksLikeProgress, peekState, readLimit, saveState, saveStep, statePath } from './state';
 import { type Summary, readSummary, statusText } from './summary';
 
 const SUMMARY_KEY = 'summary';
@@ -31,6 +31,10 @@ export function activate(context: vscode.ExtensionContext): Api {
   let warned = false;
   /** Saves run one after another, so two never write the temporary file at once. */
   let saving: Promise<void> = Promise.resolve();
+  /** What this window last read from the state file or wrote to it. */
+  let known = '';
+  /** The Claude limit the open meadows have been told about. */
+  let toldLimit = 0;
 
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 50);
   status.command = 'touchGrass.open';
@@ -70,7 +74,9 @@ export function activate(context: vscode.ExtensionContext): Api {
       } else if (message.type === 'ready') {
         const loaded = file ? await loadState(file) : { progress: '', problem: 'No folder to keep progress in was found, so it will not be saved.' };
         if (loaded.problem) warn(loaded.problem);
-        void webview.postMessage({ type: 'init', progress: loaded.progress, settings: settings() });
+        known = loaded.progress;
+        toldLimit = file ? await readLimit(file) : 0;
+        void webview.postMessage({ type: 'init', progress: loaded.progress, settings: settings(), limit: toldLimit });
       } else if (message.type === 'progress' && looksLikeProgress(message.json)) {
         const json = message.json;
         const summary = readSummary(message.summary);
@@ -79,7 +85,29 @@ export function activate(context: vscode.ExtensionContext): Api {
           void context.globalState.update(SUMMARY_KEY, summary);
         }
         if (file) {
-          saving = saving.then(() => saveState(file, json)).catch((error: unknown) => warn(`Progress could not be saved: ${error instanceof Error ? error.message : String(error)}`));
+          saving = saving
+            .then(async () => {
+              const step = saveStep(json, await peekState(file), known);
+              if (step === 'merge') {
+                // Another host saved since this window last looked. The meadow folds that in and
+                // sends the result straight back, and that is what gets written.
+                known = await peekState(file);
+                void webview.postMessage({ type: 'merge', json: known, reply: true });
+                return;
+              }
+              if (step === 'write') {
+                await saveState(file, json);
+                known = json;
+                // The other meadows in this window keep their own copy: tell them.
+                for (const other of open) if (other !== webview) void other.postMessage({ type: 'merge', json });
+              }
+              const limit = await readLimit(file);
+              if (limit !== toldLimit) {
+                toldLimit = limit;
+                for (const each of open) void each.postMessage({ type: 'limit', limit });
+              }
+            })
+            .catch((error: unknown) => warn(`Progress could not be saved: ${error instanceof Error ? error.message : String(error)}`));
         }
       }
     });

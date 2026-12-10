@@ -13,7 +13,13 @@ region, `W` weather, `T` time of day, `D` turn the wind, `G` the field guide.
 
 Move slowly through the grass and the **calm** meter fills; filling it is a deep breath, which pays
 more than anything else. Thrashing empties it. The **field guide** lists every region (the ones you
-have not been to as question marks), how each resident feels about you, and the badges.
+have not been to as question marks), how each resident feels about you, and the badges. It also
+lists the quests: three that change every day, and five in each region. Every region has a stamp,
+earned by the thing that place is known for (a storm on the Highveld, dawn in the Alps, a deep
+breath in the Cotswolds); finishing a region's five quests turns its stamp gold.
+
+Progress is kept in one file that the terminal app shares. Views open at the same time, and the
+terminal app, fold each other's progress in when they save, so nothing is overwritten.
 
 ## Settings
 

@@ -21,6 +21,10 @@ const SOFT_DETAIL = 0.7;
 const MIN_DETAIL = 0.35;
 const MOODS = ['idle', 'wandering', 'curious', 'happy', 'startled', 'curled up', 'hiding'];
 const SAVE_EVERY_MS = 5000;
+/** Seconds in the grass, while Claude is at its limit, that count as a break. */
+const BREAK_SECS = 60;
+/** A limit lasts at most this long: after that the note of it is stale. */
+const LIMIT_WINDOW_SECS = 5 * 60 * 60;
 
 /** Today as a day number. Counted in UTC, as the terminal app does, so both agree on the streak. */
 function today() {
@@ -50,15 +54,33 @@ export async function start(root) {
   const bySlug = new Map(regions.map((region) => [region.slug, region]));
 
   let settings = host.readSettings(null);
-  const connected = await host.connect((next) => {
-    const before = settings;
-    settings = next;
-    if (next.renderer !== before.renderer) chooseRenderer();
-    if (next.region && next.region !== before.region) on.region(next.region);
-    if (next.city !== before.city) on.city(next.city);
+  /** @type {Game | undefined} */
+  let started;
+  /** When a Claude limit was reached (seconds since 1970), while a break during it can still pay. */
+  let limit = 0;
+  let breakSecs = 0;
+  const connected = await host.connect({
+    settings(next) {
+      const before = settings;
+      settings = next;
+      if (next.renderer !== before.renderer) chooseRenderer();
+      if (next.region && next.region !== before.region) on.region(next.region);
+      if (next.city !== before.city) on.city(next.city);
+    },
+    merge(json, reply) {
+      if (!started?.merge(json) || !reply) return;
+      dirty = true;
+      save();
+    },
+    limit(when) {
+      if (when !== limit) breakSecs = 0;
+      limit = when;
+    },
   });
   settings = connected.settings;
+  limit = connected.limit;
   const game = new Game(connected.progress);
+  started = game;
   game.checkIn(today());
 
   const saved = host.loadView();
@@ -218,6 +240,7 @@ export async function start(root) {
     shownTime = now.time;
     pal = palette(region(), now.time, now.weather);
     meadow?.setWeather(now.weather);
+    meadow?.setTime(now.time);
     meadow?.setWindDir(now.windDir);
     const falling = `${now.weather} ${width} ${height}`;
     if (falling !== shownFalling) air.setWeather(now.weather, width, height);
@@ -365,15 +388,21 @@ export async function start(root) {
     if (brushed && pointer.inside) air.stir(pointer.x, pointer.y, brushed);
     if (startled) ui.say(`You startled the ${region().resident}. Slower next time`);
     else if (pets) ui.say(`The ${region().resident} likes that`);
-    if (level) {
-      ui.say(level === 2 ? 'Level 2: the watering can is yours' : `Level ${level}`);
-      ui.setTool(view.tool, game.waterUnlocked());
+    if (level) ui.setTool(view.tool, game.waterUnlocked());
+    // A minute in the grass while Claude is at its limit is the break the limit is good for.
+    let paid = false;
+    if (limit && pointer.inside) {
+      breakSecs += dt;
+      if (breakSecs >= BREAK_SECS) {
+        paid = Date.now() / 1000 - limit < LIMIT_WINDOW_SECS && game.takeBreak(limit);
+        if (paid) dirty = true;
+        limit = 0;
+      }
     }
-    if (breath) ui.say('Slow and steady. Take a deep breath');
-    if (news) {
-      /** @type {{ label: string }[]} */
-      const badges = JSON.parse(game.takeBadges());
-      for (const badge of badges) ui.say(`Badge earned: ${badge.label}`);
+    if (news || paid) {
+      /** @type {string[]} */
+      const lines = JSON.parse(game.takeNews());
+      for (const line of lines) ui.say(line);
     }
 
     const blades = meadow.blades();

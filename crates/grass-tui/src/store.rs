@@ -69,6 +69,38 @@ pub fn save(path: &Path, progress: &Progress) -> io::Result<()> {
     fs::rename(&temp, path)
 }
 
+/// Saves progress after folding in whatever is in the file now. Another host (the VS Code view,
+/// another terminal) may have saved since this one read it, and its work must not be overwritten.
+pub fn save_merged(path: &Path, progress: &mut Progress) -> io::Result<()> {
+    if let Ok(text) = fs::read_to_string(path)
+        && let Ok(saved) = serde_json::from_str::<Progress>(&text)
+    {
+        progress.merge(&saved);
+    }
+    save(path, progress)
+}
+
+/// A usage limit lasts at most five hours: an older note of one is stale.
+const LIMIT_WINDOW_SECS: u64 = 5 * 60 * 60;
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
+/// When the Claude usage limit that is running now was reached, in seconds since 1970. The Claude
+/// Code plugin notes it in a file next to the state file. None if there is no note or it is stale.
+pub fn limit(state: &Path) -> Option<u64> {
+    limit_at(state, now_secs())
+}
+
+fn limit_at(state: &Path, now: u64) -> Option<u64> {
+    let text = fs::read_to_string(state.with_file_name("claude-limit")).ok()?;
+    let when: u64 = text.trim().parse().ok()?;
+    (when > 0 && when <= now + 60 && now.saturating_sub(when) < LIMIT_WINDOW_SECS).then_some(when)
+}
+
 /// Today as a day number, for streaks. Days change at midnight UTC for now; local midnight needs the
 /// time zone, which arrives with the location settings.
 pub fn today() -> u32 {
@@ -87,6 +119,47 @@ mod tests {
         let dir = env::temp_dir().join(format!("touchgrass-test-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         dir.join("nested").join("state.json")
+    }
+
+    #[test]
+    fn saving_folds_in_what_another_host_saved() {
+        let path = scratch("merge");
+        let mut theirs = Progress {
+            brushed: 9000,
+            ..Progress::default()
+        };
+        theirs.visit(RegionId::Alps);
+        save(&path, &theirs).unwrap();
+
+        let mut mine = Progress {
+            cut: 40,
+            ..Progress::default()
+        };
+        mine.visit(RegionId::Cape);
+        save_merged(&path, &mut mine).unwrap();
+        assert_eq!((mine.brushed, mine.cut, mine.visited.len()), (9000, 40, 2));
+        assert_eq!(load(&path).0, mine);
+
+        // Something that is not progress is not merged, and is replaced.
+        fs::write(&path, "not json").unwrap();
+        save_merged(&path, &mut mine).unwrap();
+        assert_eq!(load(&path).0, mine);
+        let _ = fs::remove_dir_all(path.parent().unwrap().parent().unwrap());
+    }
+
+    #[test]
+    fn a_limit_note_counts_only_while_it_is_fresh() {
+        let path = scratch("limit");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let note = path.with_file_name("claude-limit");
+        assert_eq!(limit_at(&path, 1_800_000_000), None, "no note");
+        fs::write(&note, "1800000000\n").unwrap();
+        assert_eq!(limit_at(&path, 1_800_000_100), Some(1_800_000_000));
+        assert_eq!(limit_at(&path, 1_800_000_000 + LIMIT_WINDOW_SECS), None, "stale");
+        assert_eq!(limit_at(&path, 1_700_000_000), None, "from the future");
+        fs::write(&note, "soon").unwrap();
+        assert_eq!(limit_at(&path, 1_800_000_100), None, "not a time");
+        let _ = fs::remove_dir_all(path.parent().unwrap().parent().unwrap());
     }
 
     #[test]

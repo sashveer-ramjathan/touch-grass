@@ -54,12 +54,26 @@ function settingsFromAddress() {
   return readSettings(raw);
 }
 
+/** When a Claude limit was reached, in seconds since 1970, or 0 if none is running. */
+const readLimit = (/** @type {unknown} */ raw) => {
+  const limit = Number(raw);
+  return Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 0;
+};
+
+/**
+ * @typedef {object} Listener  What the host may say after the start.
+ * @property {(settings: Settings) => void} settings  The settings changed.
+ * @property {(json: string, reply: boolean) => void} merge  Another host saved this progress: fold
+ *   it in. With `reply`, save straight afterwards, because the host is waiting to write the result.
+ * @property {(limit: number) => void} limit  A Claude limit was reached then (0: none is running).
+ */
+
 /**
  * Asks the host for the saved progress and the settings.
- * @param {(settings: Settings) => void} onSettings  Called whenever the settings change later.
- * @returns {Promise<{ progress: string, settings: Settings }>}
+ * @param {Listener} on
+ * @returns {Promise<{ progress: string, settings: Settings, limit: number }>}
  */
-export function connect(onSettings) {
+export function connect(on) {
   if (!vscode) {
     let progress = '';
     try {
@@ -67,15 +81,31 @@ export function connect(onSettings) {
     } catch {
       // Storage can be blocked; the meadow still works, it just starts afresh each time.
     }
-    return Promise.resolve({ progress, settings: settingsFromAddress() });
+    // Another tab of the same page is another host: fold in what it saves.
+    window.addEventListener('storage', (event) => {
+      if (event.key === PROGRESS_KEY && event.newValue) on.merge(event.newValue, false);
+    });
+    return Promise.resolve({
+      progress,
+      settings: settingsFromAddress(),
+      limit: readLimit(new URLSearchParams(location.search).get('limit')),
+    });
   }
   return new Promise((resolve) => {
     window.addEventListener('message', (event) => {
       const message = event.data;
       if (message?.type === 'init') {
-        resolve({ progress: typeof message.progress === 'string' ? message.progress : '', settings: readSettings(message.settings) });
+        resolve({
+          progress: typeof message.progress === 'string' ? message.progress : '',
+          settings: readSettings(message.settings),
+          limit: readLimit(message.limit),
+        });
       } else if (message?.type === 'settings') {
-        onSettings(readSettings(message.settings));
+        on.settings(readSettings(message.settings));
+      } else if (message?.type === 'merge' && typeof message.json === 'string') {
+        on.merge(message.json, message.reply === true);
+      } else if (message?.type === 'limit') {
+        on.limit(readLimit(message.limit));
       }
     });
     vscode.postMessage({ type: 'ready' });

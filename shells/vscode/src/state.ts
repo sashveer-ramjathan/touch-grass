@@ -73,6 +73,48 @@ export async function saveState(file: string, progress: string): Promise<void> {
   await rename(temp, file);
 }
 
+/** The saved progress as it is on disk now, or '' if there is none that can be read. */
+export async function peekState(file: string): Promise<string> {
+  try {
+    const text = await readFile(file, 'utf8');
+    return looksLikeProgress(text) ? text : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * What to do with progress a meadow wants saved. `disk` is what the file holds now and `known` is
+ * what this window last read from it or wrote to it. If they differ, another host (the terminal
+ * app, another window) has saved since: the meadow must fold that in first, or it would be lost.
+ */
+export function saveStep(wanted: string, disk: string, known: string): 'merge' | 'write' | 'skip' {
+  if (disk && disk !== known) return 'merge';
+  return wanted === disk ? 'skip' : 'write';
+}
+
+/** A usage limit lasts at most five hours: an older note of one is stale. */
+export const LIMIT_WINDOW_SECS = 5 * 60 * 60;
+
+/** Where the Claude Code plugin notes that a usage limit was reached: next to the state file. */
+export function limitPath(file: string): string {
+  return path.join(path.dirname(file), 'claude-limit');
+}
+
+/**
+ * When the usage limit that is running now was reached, in seconds since 1970, as the Claude Code
+ * plugin noted it. 0 if there is no note, or it is stale, or it is not a time.
+ */
+export async function readLimit(file: string, now: number = Date.now() / 1000): Promise<number> {
+  try {
+    const text = (await readFile(limitPath(file), 'utf8')).trim();
+    const when = /^\d{1,12}$/.test(text) ? Number(text) : 0;
+    return when > 0 && when <= now + 60 && now - when < LIMIT_WINDOW_SECS ? when : 0;
+  } catch {
+    return 0;
+  }
+}
+
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }

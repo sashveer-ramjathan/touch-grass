@@ -1,10 +1,12 @@
 //! The live meadow's state and rules, with no terminal in sight: input goes in, a frame comes out.
 
+use std::collections::VecDeque;
 use std::fmt::Write as _;
 
-use grass_core::{Calm, Field, Pointer, Progress, REGIONS, RegionId, Tool, Weather};
+use grass_core::{Calm, Field, Pointer, Progress, REGIONS, RegionId, Scene, Tool, Weather};
 
 use crate::canvas::{Look, Rgb, TimeOfDay, paint};
+use crate::guide;
 
 /// Field units per terminal cell. A cell is about twice as tall as it is wide.
 const CELL_W: f32 = 8.0;
@@ -14,8 +16,12 @@ const HUD_ROWS: usize = 2;
 /// A terminal has room for about a third of the blades a canvas shows.
 pub const DETAIL: f32 = 0.3;
 const NOTE_SECS: f32 = 3.0;
-const KEYS: &str =
-    " 1 hand  2 shears  3 water   r region  w weather  t time  d wind   no mouse? arrows + space   q quit";
+/// How long something earned stays up before the next line may replace it.
+const HOLD_SECS: f32 = 2.0;
+/// Seconds in the grass, while Claude is at its limit, that count as a break.
+const BREAK_SECS: f32 = 60.0;
+const KEYS: &str = " 1 hand  2 shears  3 water  r region  w weather  t time  d wind  g guide  q quit   no mouse? arrows + space";
+const GUIDE_KEYS: &str = " up and down scroll   g or esc back to the meadow   q quit";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Key {
@@ -61,6 +67,16 @@ pub struct App {
     hand: Option<Hand>,
     note: String,
     note_left: f32,
+    /// Things earned that are waiting their turn to be shown.
+    waiting: VecDeque<String>,
+    /// While this runs, the note on screen is something earned and is not to be talked over.
+    hold: f32,
+    /// When a Claude limit was reached, while a break during it can still pay.
+    limit: Option<u64>,
+    break_secs: f32,
+    /// The field guide is showing in place of the meadow.
+    guide: bool,
+    scroll: usize,
     seed: u64,
 }
 
@@ -91,6 +107,12 @@ impl App {
             hand: None,
             note: String::new(),
             note_left: 0.0,
+            waiting: VecDeque::new(),
+            hold: 0.0,
+            limit: None,
+            break_secs: 0.0,
+            guide: false,
+            scroll: 0,
             seed,
         };
         app.regrow();
@@ -101,9 +123,17 @@ impl App {
         &self.progress
     }
 
-    #[cfg(test)]
     pub fn progress_mut(&mut self) -> &mut Progress {
         &mut self.progress
+    }
+
+    /// Tells the meadow that a Claude limit is running (it was reached at this time, in seconds
+    /// since 1970), or that none is.
+    pub fn set_limit(&mut self, limit: Option<u64>) {
+        if limit != self.limit {
+            self.break_secs = 0.0;
+        }
+        self.limit = limit;
     }
 
     /// Fits the meadow to a terminal of `size` (columns, rows).
@@ -127,16 +157,51 @@ impl App {
         self.field.set_weather(self.weather);
         self.field.set_wind_dir(self.wind_dir);
         self.progress.visit(self.region);
+        let news = self.progress.settle().messages();
+        self.announce(news);
     }
 
+    /// Shows a passing remark, unless something earned is on screen.
     fn say(&mut self, note: impl Into<String>) {
-        self.note = note.into();
-        self.note_left = NOTE_SECS;
+        if self.hold <= 0.0 {
+            self.note = note.into();
+            self.note_left = NOTE_SECS;
+        }
+    }
+
+    /// Shows what was earned, one line at a time, each long enough to be read.
+    fn announce(&mut self, lines: Vec<String>) {
+        self.waiting.extend(lines);
+        if self.hold <= 0.0 {
+            self.show_next();
+        }
+    }
+
+    fn show_next(&mut self) {
+        if let Some(line) = self.waiting.pop_front() {
+            self.note = line;
+            self.note_left = NOTE_SECS;
+            self.hold = HOLD_SECS;
+        }
     }
 
     /// Handles a key. Returns true when the player asked to leave.
     pub fn key(&mut self, key: Key) -> bool {
+        if self.guide {
+            match key {
+                Key::Char('q' | 'Q') => return true,
+                Key::Esc | Key::Char('g' | 'G') => self.guide = false,
+                Key::Up => self.scroll = self.scroll.saturating_sub(1),
+                Key::Down => self.scroll = (self.scroll + 1).min(self.last_scroll()),
+                _ => {}
+            }
+            return false;
+        }
         match key {
+            Key::Char('g' | 'G') => {
+                self.guide = true;
+                self.scroll = 0;
+            }
             Key::Esc | Key::Char('q' | 'Q') => return true,
             Key::Char('1') => self.tool = Tool::Hand,
             Key::Char('2') => self.tool = Tool::Shears,
@@ -209,6 +274,9 @@ impl App {
 
     /// Handles the mouse at a terminal cell (0-based).
     pub fn mouse(&mut self, col: u16, row: u16, kind: Mouse) {
+        if self.guide {
+            return;
+        }
         if usize::from(row) >= self.rows {
             // Over the status lines: let go, but do not move the hand out of the grass.
             if let (Mouse::Release, Some(hand)) = (kind, self.hand.as_mut()) {
@@ -256,6 +324,10 @@ impl App {
         });
         let events = self.field.step(dt, pointer);
         self.note_left = (self.note_left - dt).max(0.0);
+        self.hold = (self.hold - dt).max(0.0);
+        if self.hold <= 0.0 {
+            self.show_next();
+        }
         let resident = self.region.region().resident;
         if events.startled > 0 {
             self.say(format!("You startled the {resident}. Slower next time"));
@@ -263,25 +335,43 @@ impl App {
             self.say(format!("The {resident} likes that"));
         }
         let speed = pointer.map(|pointer| pointer.vx.hypot(pointer.vy));
+        let scene = Scene {
+            weather: self.weather,
+            time: self.look.time,
+        };
         let outcome = self
             .progress
-            .play(self.region, &events, &mut self.calm, dt, speed);
-        if outcome.breath {
-            self.say("Slow and steady. Take a deep breath".to_owned());
+            .play(self.region, scene, &events, &mut self.calm, dt, speed);
+        self.announce(outcome.messages());
+
+        // A minute in the grass while Claude is at its limit is the break the limit is good for.
+        if let Some(limit) = self.limit.filter(|_| self.hand.is_some()) {
+            self.break_secs += dt;
+            if self.break_secs >= BREAK_SECS {
+                self.limit = None;
+                if self.progress.take_break(limit) {
+                    let mut news = vec!["A break while Claude is at its limit: well timed".to_owned()];
+                    news.extend(self.progress.settle().messages());
+                    self.announce(news);
+                }
+            }
         }
-        if let Some(badge) = outcome.badges.first() {
-            self.say(format!("Badge earned: {}", badge.label()));
-        }
-        if let Some(level) = outcome.level {
-            self.say(match level {
-                2 => "Level 2: the watering can is yours (press 3)".to_owned(),
-                level => format!("Level {level}"),
-            });
-        }
+    }
+
+    fn guide_lines(&self) -> Vec<String> {
+        guide::lines(&self.progress, self.region, self.look.ascii)
+    }
+
+    /// The furthest the guide scrolls: its last line at the bottom of the meadow's rows.
+    fn last_scroll(&self) -> usize {
+        self.guide_lines().len().saturating_sub(self.rows)
     }
 
     /// The whole screen as terminal escape codes: the meadow, then the two status lines.
     pub fn frame(&self) -> String {
+        if self.guide {
+            return self.guide_frame();
+        }
         let mut canvas = paint(&self.field, self.cols, self.rows, self.look);
         if let Some(hand) = self.hand.filter(|hand| hand.keyboard) {
             let mark = if hand.down { 'x' } else { '+' };
@@ -308,6 +398,41 @@ impl App {
             self.rows + 1,
             self.cols,
             KEYS,
+            Rgb(150, 164, 150),
+            Rgb(18, 28, 22),
+        );
+        out.push_str("\x1b[0m\x1b[?2026l");
+        out
+    }
+
+    /// The screen while the field guide is open: its lines in place of the meadow.
+    fn guide_frame(&self) -> String {
+        let lines = self.guide_lines();
+        let top = self.scroll.min(lines.len().saturating_sub(self.rows));
+        let mut out = String::from("\x1b[?2026h");
+        for row in 0..self.rows {
+            let line = lines.get(top + row).map_or("", String::as_str);
+            let heading = line.starts_with(' ') && !line.starts_with("  ");
+            let fg = if heading {
+                Rgb(159, 214, 122)
+            } else {
+                Rgb(214, 222, 210)
+            };
+            hud_line(&mut out, row, self.cols, line, fg, Rgb(16, 26, 20));
+        }
+        hud_line(
+            &mut out,
+            self.rows,
+            self.cols,
+            &self.status(),
+            Rgb(232, 236, 228),
+            Rgb(26, 40, 30),
+        );
+        hud_line(
+            &mut out,
+            self.rows + 1,
+            self.cols,
+            GUIDE_KEYS,
             Rgb(150, 164, 150),
             Rgb(18, 28, 22),
         );
@@ -405,6 +530,74 @@ mod tests {
         for _ in 0..(seconds * 30.0) as u32 {
             app.tick(1.0 / 30.0);
         }
+    }
+
+    #[test]
+    fn the_guide_opens_over_the_meadow_scrolls_and_closes() {
+        let mut app = app();
+        assert!(!app.frame().contains("FIELD GUIDE"));
+        assert!(!app.key(Key::Char('g')));
+        let frame = app.frame();
+        assert!(
+            frame.contains("FIELD GUIDE") && frame.contains("TODAY"),
+            "the guide is not showing"
+        );
+        assert!(frame.contains("back to the meadow"));
+        // Thirty rows do not hold the whole guide: the badges are below the fold.
+        assert!(!frame.contains("Rain maker"));
+        for _ in 0..200 {
+            app.key(Key::Down);
+        }
+        assert!(
+            app.frame().contains("Well-timed break"),
+            "scrolling stops with the last line showing"
+        );
+        assert_eq!(app.scroll, app.last_scroll());
+        // Keys that change the meadow do nothing while the guide is open, and the mouse is ignored.
+        let region = app.region;
+        app.key(Key::Char('r'));
+        app.mouse(5, 5, Mouse::Move);
+        assert_eq!(app.region, region);
+        assert!(app.hand.is_none());
+        // Esc closes the guide; it does not leave the meadow.
+        assert!(!app.key(Key::Esc));
+        assert!(!app.frame().contains("FIELD GUIDE"));
+        assert!(app.key(Key::Esc));
+    }
+
+    #[test]
+    fn a_minute_in_the_grass_during_a_claude_limit_is_a_paid_break() {
+        let mut app = app();
+        app.set_limit(Some(1_800_000_000));
+        // Nobody in the grass: no break.
+        run(&mut app, 70.0);
+        assert_eq!(app.progress().breaks, 0);
+        app.mouse(5, 20, Mouse::Move);
+        run(&mut app, 59.0);
+        assert_eq!(app.progress().breaks, 0);
+        run(&mut app, 2.0);
+        assert_eq!(app.progress().breaks, 1);
+        assert!(app.progress().badges.contains(&grass_core::Badge::WellTimedBreak));
+        assert!(app.status().contains("well timed"), "{}", app.status());
+        // The same limit does not pay twice, even if it is reported again.
+        app.set_limit(Some(1_800_000_000));
+        run(&mut app, 70.0);
+        assert_eq!(app.progress().breaks, 1);
+    }
+
+    #[test]
+    fn what_was_earned_is_shown_one_line_at_a_time() {
+        let mut app = app();
+        app.announce(vec!["first".to_owned(), "second".to_owned()]);
+        assert!(app.status().ends_with("first"));
+        // A passing remark does not talk over it.
+        app.say("remark");
+        assert!(app.status().ends_with("first"));
+        run(&mut app, HOLD_SECS + 0.1);
+        assert!(app.status().ends_with("second"));
+        run(&mut app, HOLD_SECS + 0.1);
+        app.say("remark");
+        assert!(app.status().ends_with("remark"));
     }
 
     #[test]

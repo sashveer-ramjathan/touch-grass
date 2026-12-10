@@ -268,6 +268,27 @@ body {
 .tg-guide-badge span { font-size: 0.9em; }
 .tg-guide-earned { opacity: 1; }
 .tg-guide-earned strong { color: #9fd67a; }
+.tg-guide-quests {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tg-guide-quest {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 8px;
+}
+.tg-guide-quest strong { grid-column: 1 / -1; font-weight: 500; }
+.tg-guide-quest .tg-meter { width: 100%; }
+.tg-guide-count { font-size: 0.85em; opacity: 0.75; font-variant-numeric: tabular-nums; }
+.tg-guide-stamp-how { margin: 0 0 8px; opacity: 0.85; }
+.tg-guide-stamp { font-size: 0.85em; opacity: 0.7; }
+.tg-guide-held { color: #9fd67a; opacity: 1; }
+.tg-guide-gold { color: #f2c94c; opacity: 1; font-weight: 600; }
 
 @media (max-width: 520px) {
   .tg-perf { top: auto; bottom: 8px; left: 12px; right: 12px; max-width: none; text-align: left; }

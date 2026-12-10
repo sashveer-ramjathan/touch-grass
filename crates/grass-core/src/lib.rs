@@ -8,6 +8,7 @@ pub mod calm;
 pub mod field;
 pub mod look;
 pub mod progress;
+pub mod quest;
 pub mod region;
 pub mod resident;
 pub mod rng;
@@ -18,7 +19,8 @@ pub use calm::Calm;
 pub use field::{Field, Pointer, StepEvents, Tool, Weather, Wind};
 pub use look::Look;
 pub use progress::{Badge, Outcome, Progress, Trust};
-pub use region::{REGIONS, Region, RegionId, Startle};
+pub use quest::{Daily, DailyQuest, Place, Quest, Scene};
+pub use region::{REGIONS, Region, RegionId, StampRule, Startle};
 pub use resident::{Mood, Resident};
 pub use sky::{Observation, TimeOfDay};
 

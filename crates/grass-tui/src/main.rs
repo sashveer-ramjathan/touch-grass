@@ -3,6 +3,7 @@
 mod app;
 mod ascii;
 mod canvas;
+mod guide;
 mod live;
 mod store;
 
@@ -136,11 +137,20 @@ fn play(args: &[String]) -> Result<(), String> {
     // No region named: go back to where you were last.
     let region = options.region.or(progress.last_region).unwrap_or(REGIONS[0].id);
     let mut app = app::App::new(progress, region, options.weather, (80, 24), options.ascii);
-    let ran = live::run(&mut app, options.fps);
-    let saved = match &path {
-        Some(path) => {
-            store::save(path, app.progress()).map_err(|error| format!("{}: {error}", path.display()))
+    // Every half minute: save, so that a closed window loses little, and see whether Claude has
+    // reached a limit, which makes this a break worth a bonus.
+    let mut housekeeping = |app: &mut app::App| {
+        if let Some(path) = &path {
+            // A failure here is reported by the save on the way out.
+            let _ = store::save_merged(path, app.progress_mut());
+            app.set_limit(store::limit(path));
         }
+    };
+    housekeeping(&mut app);
+    let ran = live::run(&mut app, options.fps, &mut housekeeping);
+    let saved = match &path {
+        Some(path) => store::save_merged(path, app.progress_mut())
+            .map_err(|error| format!("{}: {error}", path.display())),
         None => Err("no home folder was found".to_owned()),
     };
     if let Some(warning) = warning {
@@ -162,7 +172,7 @@ fn stats() -> String {
     let (progress, warning) = path.as_deref().map_or((Progress::default(), None), store::load);
     let (have, need) = progress.level_progress();
     let mut out = format!(
-        "Level {} ({have} of {need} to the next)\n{} blades brushed, {} cut, {} watered, {} strokes\n{} deep breaths, {} of {} badges\nStreak {} days, best {}\n",
+        "Level {} ({have} of {need} to the next)\n{} blades brushed, {} cut, {} watered, {} strokes\n{} deep breaths, {} of {} badges, {} of {} stamps, {} regions mastered, {} breaks at a Claude limit\nStreak {} days, best {}\n",
         progress.level(),
         progress.brushed,
         progress.cut,
@@ -171,6 +181,10 @@ fn stats() -> String {
         progress.breaths,
         progress.badges.len(),
         grass_core::Badge::ALL.len(),
+        progress.stamps.len(),
+        REGIONS.len(),
+        progress.mastered.len(),
+        progress.breaks,
         progress.streak,
         progress.best_streak,
     );

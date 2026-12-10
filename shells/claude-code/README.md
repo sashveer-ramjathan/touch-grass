@@ -8,6 +8,8 @@ Waiting on Claude is a natural moment to touch grass. This plugin ties the two t
   with the time the limit resets when Claude Code reports it. Turn on the plugin's one option and
   the meadow opens by itself instead.
 - **A status line segment** shows your streak and whether you have been today.
+- **A break pays.** A minute in the meadow while a limit is running earns bonus XP and, the first
+  time, the Well-timed break badge. One limit pays once.
 
 ## Install
 

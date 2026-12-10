@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { test } from 'node:test';
 import { contentSecurityPolicy, pageHtml } from '../html';
-import { loadState, looksLikeProgress, saveState, statePath } from '../state';
+import { LIMIT_WINDOW_SECS, limitPath, loadState, looksLikeProgress, peekState, readLimit, saveState, saveStep, statePath } from '../state';
 import { readSummary, statusText } from '../summary';
 
 async function scratch(): Promise<string> {
@@ -94,4 +94,44 @@ test('a summary that is not three sensible numbers is ignored', () => {
   for (const bad of [undefined, null, 'x', {}, { level: 1, streak: 1 }, { level: '1', streak: 1, brushed: 1 }, { level: -1, streak: 1, brushed: 1 }, { level: NaN, streak: 1, brushed: 1 }]) {
     assert.equal(readSummary(bad), undefined);
   }
+});
+
+test('progress another host saved is folded in before it is overwritten', async () => {
+  const mine = '{"xp":5}';
+  const theirs = '{"xp":9}';
+  // Nothing on disk yet, or only what this window last wrote: write.
+  assert.equal(saveStep(mine, '', ''), 'write');
+  assert.equal(saveStep(mine, '{"xp":4}', '{"xp":4}'), 'write');
+  // Nothing new to write.
+  assert.equal(saveStep(mine, mine, mine), 'skip');
+  // The file changed under this window: merge first, whatever is wanted.
+  assert.equal(saveStep(mine, theirs, '{"xp":4}'), 'merge');
+  assert.equal(saveStep(mine, theirs, ''), 'merge');
+
+  const dir = await scratch();
+  const file = path.join(dir, 'state.json');
+  assert.equal(await peekState(file), '');
+  await saveState(file, theirs);
+  assert.equal(await peekState(file), theirs);
+  await writeFile(file, 'not progress');
+  assert.equal(await peekState(file), '');
+  await rm(dir, { recursive: true });
+});
+
+test('a Claude limit counts only while its note is fresh', async () => {
+  const dir = await scratch();
+  const file = path.join(dir, 'state.json');
+  const reached = 1_800_000_000;
+  assert.equal(limitPath(file), path.join(dir, 'claude-limit'));
+  assert.equal(await readLimit(file, reached + 10), 0, 'no note');
+  await writeFile(limitPath(file), `${reached}
+`);
+  assert.equal(await readLimit(file, reached + 10), reached);
+  assert.equal(await readLimit(file, reached + LIMIT_WINDOW_SECS), 0, 'stale');
+  assert.equal(await readLimit(file, reached - 3600), 0, 'from the future');
+  for (const bad of ['', 'soon', '-5', '1e9', '18000000001800000000']) {
+    await writeFile(limitPath(file), bad);
+    assert.equal(await readLimit(file, reached + 10), 0, bad);
+  }
+  await rm(dir, { recursive: true });
 });

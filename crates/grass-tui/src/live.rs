@@ -71,8 +71,12 @@ fn key(event: KeyEvent) -> Option<Key> {
     }
 }
 
-/// Runs the meadow until the player leaves. `fps` is the frame rate to aim for.
-pub fn run(app: &mut App, fps: u32) -> io::Result<()> {
+/// How often the meadow is saved while it runs, so that a closed window loses little.
+const HOUSEKEEPING: Duration = Duration::from_secs(30);
+
+/// Runs the meadow until the player leaves. `fps` is the frame rate to aim for. `housekeeping`
+/// is called every half minute, to save.
+pub fn run(app: &mut App, fps: u32, housekeeping: &mut dyn FnMut(&mut App)) -> io::Result<()> {
     // The release build aborts on panic, which skips destructors, so restore the terminal first.
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -84,6 +88,7 @@ pub fn run(app: &mut App, fps: u32) -> io::Result<()> {
     let mut out = io::stdout().lock();
     let frame = Duration::from_secs_f64(1.0 / f64::from(fps.clamp(5, 240)));
     let mut last = Instant::now();
+    let mut kept = last;
     app.resize(size());
     loop {
         let deadline = last + frame;
@@ -116,6 +121,10 @@ pub fn run(app: &mut App, fps: u32) -> io::Result<()> {
         let now = Instant::now();
         app.tick(now.duration_since(last).as_secs_f32());
         last = now;
+        if now.duration_since(kept) >= HOUSEKEEPING {
+            kept = now;
+            housekeeping(app);
+        }
         out.write_all(app.frame().as_bytes())?;
         out.flush()?;
     }
