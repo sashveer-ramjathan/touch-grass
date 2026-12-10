@@ -48,6 +48,8 @@ jobs:
           cargo run --locked --quiet -p grass-tui -- version
           cargo run --locked --quiet -p grass-tui -- regions
           COLUMNS=100 LINES=28 cargo run --locked --quiet -p grass-tui -- preview plains storm
+          COLUMNS=100 LINES=28 cargo run --locked --quiet -p grass-tui -- preview mara breeze --braille
+          cargo run --locked --quiet -p grass-tui -- stats
 
   wasm:
     name: webassembly build

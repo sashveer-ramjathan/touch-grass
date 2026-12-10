@@ -12,6 +12,8 @@ path = "src/main.rs"
 
 [dependencies]
 grass-core.workspace = true
+crossterm.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true
