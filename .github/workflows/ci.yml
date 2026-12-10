@@ -23,6 +23,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The whole history: the next step reads the commits a pull request adds.
+          fetch-depth: 0
+      - name: Nothing personal in this change
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --test scripts/tests/check-pi.test.mjs
+          if [ "$EVENT" = pull_request ]; then
+            node scripts/check-pi.mjs --range "origin/$BASE..$HEAD_SHA"
+          else
+            node scripts/check-pi.mjs --all
+          fi
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check

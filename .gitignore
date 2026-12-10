@@ -8,3 +8,6 @@ pkg/
 !.vscode/extensions.json
 .DS_Store
 .playwright-mcp/
+
+# Words you never want published (your name, employer, city). Yours alone: see .claude/skills/pi-check.
+.pi-denylist

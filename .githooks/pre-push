@@ -1,0 +1,13 @@
+#!/bin/sh
+# Stops a push whose commits carry a real e-mail address or add something personal.
+# Turn on with: git config core.hooksPath .githooks
+top=$(git rev-parse --show-toplevel)
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+  case "$local_sha" in 0000000000000000000000000000000000000000) continue ;; esac
+  case "$remote_sha" in
+    0000000000000000000000000000000000000000) range="origin/main..$local_sha" ;;
+    *) range="$remote_sha..$local_sha" ;;
+  esac
+  node "$top/scripts/check-pi.mjs" --range "$range" || exit 1
+done
+exit 0
