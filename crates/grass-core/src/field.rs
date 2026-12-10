@@ -4,7 +4,7 @@ use std::f64::consts::TAU;
 
 use crate::blade::Blade;
 use crate::region::{Region, RegionId};
-use crate::resident::Resident;
+use crate::resident::{BEHIND_ROW, Resident};
 use crate::rng::Rng;
 
 /// The simulation advances in fixed steps, so it behaves the same at 30, 60 or 144 frames a second.
@@ -184,6 +184,11 @@ impl Field {
     /// Every blade, ordered from the horizon to the viewer: draw them in this order.
     pub fn blades(&self) -> &[Blade] {
         &self.blades
+    }
+
+    /// The index of the first blade that stands in front of the resident.
+    pub fn front_start(&self) -> usize {
+        self.blades.partition_point(|blade| blade.row <= BEHIND_ROW)
     }
 
     /// The animal that lives here.

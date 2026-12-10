@@ -221,7 +221,9 @@ struct Palette {
     fall: Rgb,
 }
 
-fn palette(time: TimeOfDay, weather: Weather) -> Palette {
+fn palette(time: TimeOfDay, weather: Weather, look: &grass_core::Look) -> Palette {
+    let own = |colour: grass_core::look::Rgb| Rgb(colour.0, colour.1, colour.2);
+    let [tips, body, base] = look.grass.map(own);
     let (sky_top, sky_low, light, bright) = match time {
         TimeOfDay::Dawn => (Rgb(112, 136, 200), Rgb(250, 196, 158), Rgb(255, 222, 170), 0.9),
         TimeOfDay::Day => (Rgb(84, 156, 228), Rgb(176, 214, 242), Rgb(255, 244, 190), 1.0),
@@ -231,11 +233,11 @@ fn palette(time: TimeOfDay, weather: Weather) -> Palette {
     let mut pal = Palette {
         sky_top,
         sky_low,
-        ground_far: Rgb(74, 124, 72).scale(bright),
-        ground_near: Rgb(22, 58, 30).scale(bright),
-        grass_far: Rgb(132, 178, 112).scale(bright),
-        grass_near: Rgb(58, 148, 62).scale(bright),
-        seed: Rgb(222, 196, 120).scale(bright),
+        ground_far: base.mix(tips, 0.25).scale(bright),
+        ground_near: base.mix(own(look.soil), 0.3).scale(0.5 * bright),
+        grass_far: tips.mix(body, 0.35).scale(bright),
+        grass_near: body.scale(bright),
+        seed: own(look.seed).mix(Rgb(255, 255, 255), 0.25).scale(bright),
         light,
         fall: Rgb(190, 208, 230),
     };
@@ -275,7 +277,7 @@ fn hash(v: f32) -> f32 {
 pub fn paint(field: &Field, cols: usize, rows: usize, look: Look) -> Canvas {
     let mut canvas = Canvas::new(cols, rows);
     let (cols, rows) = (canvas.cols(), canvas.rows());
-    let pal = palette(look.time, field.weather());
+    let pal = palette(look.time, field.weather(), field.region().id.look());
     let horizon = field.region().horizon * rows as f32;
     for row in 0..rows {
         let y = row as f32;
@@ -394,24 +396,11 @@ fn fall(canvas: &mut Canvas, field: &Field, pal: &Palette, look: Look) {
     }
 }
 
-fn coat(resident: &str) -> Rgb {
-    match resident {
-        "meerkat" | "pika" | "prairie dog" => Rgb(196, 158, 108),
-        "dassie" | "marmot" | "quokka" => Rgb(134, 104, 78),
-        "serval" => Rgb(214, 170, 84),
-        "hedgehog" => Rgb(128, 96, 70),
-        "red squirrel" => Rgb(184, 92, 48),
-        "arctic fox" => Rgb(232, 234, 238),
-        "fox" => Rgb(214, 112, 46),
-        "armadillo" => Rgb(150, 146, 140),
-        _ => Rgb(150, 120, 90),
-    }
-}
-
 /// Draws the resident: two ears over a four-cell body with eyes at the end it is facing.
 fn sprite(canvas: &mut Canvas, field: &Field, look: Look) {
     let resident: &Resident = field.resident();
-    let coat = coat(field.region().resident);
+    let fur = field.region().id.look().fur;
+    let coat = Rgb(fur.0, fur.1, fur.2);
     let dark = Rgb(24, 20, 18);
     let col = (resident.x / field.width() * canvas.cols() as f32) as i32 - 2;
     let feet = (resident.y / field.height() * canvas.rows() as f32) as i32;
@@ -594,7 +583,7 @@ mod tests {
     #[test]
     fn night_is_darker_than_day() {
         let brightness = |time: TimeOfDay| {
-            let pal = palette(time, Weather::Clear);
+            let pal = palette(time, Weather::Clear, RegionId::Cotswolds.look());
             u32::from(pal.grass_near.0) + u32::from(pal.grass_near.1) + u32::from(pal.grass_near.2)
         };
         assert!(brightness(TimeOfDay::Night) * 2 < brightness(TimeOfDay::Day));

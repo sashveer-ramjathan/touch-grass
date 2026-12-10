@@ -119,6 +119,8 @@ name = "grass-wasm"
 version = "0.1.0"
 dependencies = [
  "grass-core",
+ "serde",
+ "serde_json",
  "wasm-bindgen",
 ]
 

@@ -11,6 +11,8 @@ const WALK: f32 = 45.0;
 const RUN: f32 = 420.0;
 /// How close to the edge of the field it will go.
 const MARGIN: f32 = 24.0;
+/// The deepest row of grass that stands behind the resident; nearer rows are drawn in front of it.
+pub const BEHIND_ROW: u8 = 6;
 /// Its middle is this far above its feet.
 pub const BODY_UP: f32 = 10.0;
 const SCARE_REACH: f32 = 90.0;

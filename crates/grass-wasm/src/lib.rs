@@ -1,9 +1,12 @@
 //! The core, exposed to JavaScript for the VS Code webview and the IntelliJ browser panel.
 //!
-//! The page owns the canvas and the GPU; this crate owns the simulation. Each frame the page calls
-//! [`Meadow::step`] and then [`Meadow::blades`], which returns every blade as [`STRIDE`] numbers.
+//! The page owns the canvas and the GPU; this crate owns the simulation and the player's progress.
+//! Each frame the page calls [`Meadow::step`] and then [`Meadow::blades`], which returns every blade
+//! as [`STRIDE`] numbers that can be handed to the GPU as they are.
 
-use grass_core::{Blade, Field, Mood, Pointer, RegionId, Tool, Weather};
+use grass_core::look::Body;
+use grass_core::{Blade, Field, Mood, Pointer, Progress, REGIONS, RegionId, Tool, Trust, Weather};
+use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
 /// Numbers per blade in [`Meadow::blades`]:
@@ -17,21 +20,35 @@ pub const FLAG_CUT: f32 = 32.0;
 #[wasm_bindgen]
 pub struct Meadow {
     field: Field,
+    region: RegionId,
     pointer: Option<Pointer>,
 }
 
 #[wasm_bindgen]
 impl Meadow {
-    /// Grows a meadow. Throws if the region is not one of the known slugs.
+    /// Grows a meadow. `detail` scales the number of blades (1 is the full field). Throws if the
+    /// region is not one of the known slugs.
     #[wasm_bindgen(constructor)]
-    pub fn new(region: &str, width: f32, height: f32, seed: u32) -> Result<Meadow, JsError> {
-        Self::grow(region, width, height, seed)
+    pub fn new(region: &str, width: f32, height: f32, seed: u32, detail: f32) -> Result<Meadow, JsError> {
+        Self::grow(region, width, height, seed, detail)
             .ok_or_else(|| JsError::new(&format!("unknown region '{region}'")))
     }
 
-    /// Advances by `dt` seconds. Returns how many blades the pointer newly touched.
-    pub fn step(&mut self, dt: f32) -> u32 {
-        self.field.step(dt, self.pointer).brushed
+    /// Advances by `dt` seconds and records what happened in `game`.
+    ///
+    /// Returns six counts: blades brushed, cut and watered, strokes of the resident, times it was
+    /// startled, and the new level if the player just reached one (otherwise 0).
+    pub fn step(&mut self, dt: f32, game: &mut Game) -> Vec<u32> {
+        let events = self.field.step(dt, self.pointer);
+        let level = game.progress.record(self.region, &events).unwrap_or(0);
+        vec![
+            events.brushed,
+            events.cut,
+            events.watered,
+            events.pets,
+            events.startled,
+            level,
+        ]
     }
 
     /// Moves the pointer. Position is in field units, speed in units per second.
@@ -73,9 +90,22 @@ impl Meadow {
         self.field.set_wind_dir(dir);
     }
 
+    /// How hard the wind is blowing, 0 to 1, signed by its direction.
+    pub fn wind(&self) -> f32 {
+        let wind = self.field.wind();
+        wind.strength * wind.dir
+    }
+
     #[wasm_bindgen(js_name = bladeCount)]
     pub fn blade_count(&self) -> usize {
         self.field.blades().len()
+    }
+
+    /// The index of the first blade that stands in front of the resident. Draw the blades before
+    /// it, then the resident, then the rest.
+    #[wasm_bindgen(js_name = frontStart)]
+    pub fn front_start(&self) -> usize {
+        self.field.front_start()
     }
 
     /// Every blade, far to near, as a `Float32Array` of [`STRIDE`] numbers each.
@@ -102,12 +132,107 @@ impl Meadow {
 }
 
 impl Meadow {
-    fn grow(region: &str, width: f32, height: f32, seed: u32) -> Option<Meadow> {
+    fn grow(region: &str, width: f32, height: f32, seed: u32, detail: f32) -> Option<Meadow> {
         let region = RegionId::from_slug(region)?;
+        let field = Field::with_detail(region, width, height, u64::from(seed), detail);
         Some(Meadow {
-            field: Field::new(region, width, height, u64::from(seed)),
+            field,
+            region,
             pointer: None,
         })
+    }
+}
+
+/// The player's progress: the same data, in the same JSON, that the terminal app saves.
+#[wasm_bindgen]
+pub struct Game {
+    progress: Progress,
+    fresh: bool,
+}
+
+#[wasm_bindgen]
+impl Game {
+    /// Loads progress from saved JSON. Empty or unreadable text starts afresh; `fresh` says so.
+    #[wasm_bindgen(constructor)]
+    pub fn new(json: &str) -> Game {
+        match serde_json::from_str(json) {
+            Ok(progress) => Game {
+                progress,
+                fresh: false,
+            },
+            Err(_) => Game {
+                progress: Progress::default(),
+                fresh: true,
+            },
+        }
+    }
+
+    /// True if the saved text given to the constructor could not be used.
+    pub fn fresh(&self) -> bool {
+        self.fresh
+    }
+
+    /// The progress as JSON, ready to save.
+    pub fn json(&self) -> String {
+        serde_json::to_string_pretty(&self.progress).unwrap_or_default()
+    }
+
+    /// Records that the player touched grass on `day` (a day number; use local days). Returns the streak.
+    #[wasm_bindgen(js_name = checkIn)]
+    pub fn check_in(&mut self, day: u32) -> u32 {
+        self.progress.check_in(day)
+    }
+
+    /// Marks a region as visited and as the last place seen. Returns true on a first visit.
+    pub fn visit(&mut self, region: &str) -> bool {
+        RegionId::from_slug(region).is_some_and(|region| self.progress.visit(region))
+    }
+
+    /// The region the player was in last, if any.
+    #[wasm_bindgen(js_name = lastRegion)]
+    pub fn last_region(&self) -> Option<String> {
+        self.progress.last_region.map(|region| region.slug().to_owned())
+    }
+
+    pub fn level(&self) -> u32 {
+        self.progress.level()
+    }
+
+    /// Experience earned inside the current level, and how much the level needs.
+    #[wasm_bindgen(js_name = levelProgress)]
+    pub fn level_progress(&self) -> Vec<u32> {
+        let (have, need) = self.progress.level_progress();
+        vec![
+            u32::try_from(have).unwrap_or(u32::MAX),
+            u32::try_from(need).unwrap_or(u32::MAX),
+        ]
+    }
+
+    /// Blades brushed in total. A float, because the count outgrows 32 bits long before JavaScript
+    /// numbers lose whole-number precision.
+    pub fn brushed(&self) -> f64 {
+        self.progress.brushed as f64
+    }
+
+    pub fn streak(&self) -> u32 {
+        self.progress.streak
+    }
+
+    #[wasm_bindgen(js_name = waterUnlocked)]
+    pub fn water_unlocked(&self) -> bool {
+        self.progress.water_unlocked()
+    }
+
+    /// How the resident of `region` feels about the player: wary, curious, friendly or bonded.
+    pub fn trust(&self, region: &str) -> String {
+        let trust = RegionId::from_slug(region).map_or(Trust::Wary, |region| self.progress.trust(region));
+        match trust {
+            Trust::Wary => "wary",
+            Trust::Curious => "curious",
+            Trust::Friendly => "friendly",
+            Trust::Bonded => "bonded",
+        }
+        .to_owned()
     }
 }
 
@@ -117,10 +242,58 @@ pub fn version() -> String {
     grass_core::VERSION.to_owned()
 }
 
-/// Every region slug, in picker order.
-#[wasm_bindgen]
-pub fn regions() -> Vec<String> {
-    RegionId::ALL.iter().map(|id| id.slug().to_owned()).collect()
+#[derive(Serialize)]
+struct RegionInfo {
+    slug: &'static str,
+    label: &'static str,
+    coord: &'static str,
+    resident: &'static str,
+    stamp: &'static str,
+    /// Where the horizon sits, as a fraction of the height from the top.
+    horizon: f32,
+    /// Grass colours as `#rrggbb`: tips, body, base.
+    grass: [String; 3],
+    soil: String,
+    seed: String,
+    fur: String,
+    upright: bool,
+    tail: bool,
+    spiky: bool,
+    pointy: bool,
+    armor: bool,
+    spots: bool,
+    smile: bool,
+}
+
+/// Every region, in picker order, as a JSON array: names, horizon, colours and the resident's shape.
+#[wasm_bindgen(js_name = regionsJson)]
+pub fn regions_json() -> String {
+    let regions: Vec<RegionInfo> = REGIONS
+        .iter()
+        .map(|region| {
+            let look = region.id.look();
+            RegionInfo {
+                slug: region.slug,
+                label: region.label,
+                coord: region.coord,
+                resident: region.resident,
+                stamp: region.stamp,
+                horizon: region.horizon,
+                grass: look.grass.map(|colour| colour.css()),
+                soil: look.soil.css(),
+                seed: look.seed.css(),
+                fur: look.fur.css(),
+                upright: look.body == Body::Upright,
+                tail: look.tail,
+                spiky: look.spiky,
+                pointy: look.pointy,
+                armor: look.armor,
+                spots: look.spots,
+                smile: look.smile,
+            }
+        })
+        .collect();
+    serde_json::to_string(&regions).unwrap_or_default()
 }
 
 fn pack(blades: &[Blade]) -> Vec<f32> {
@@ -143,9 +316,13 @@ fn pack(blades: &[Blade]) -> Vec<f32> {
 mod tests {
     use super::*;
 
+    fn meadow(region: &str) -> Meadow {
+        Meadow::grow(region, 800.0, 300.0, 1, 1.0).unwrap()
+    }
+
     #[test]
     fn blades_are_packed_eight_numbers_each() {
-        let meadow = Meadow::grow("cotswolds", 400.0, 300.0, 1).unwrap();
+        let meadow = meadow("cotswolds");
         let packed = meadow.blades();
         assert_eq!(packed.len(), meadow.blade_count() * STRIDE);
         assert!(packed.iter().all(|value| value.is_finite()));
@@ -155,12 +332,16 @@ mod tests {
 
     #[test]
     fn flags_ride_on_the_row_number() {
-        let mut meadow = Meadow::grow("plains", 400.0, 300.0, 1).unwrap();
+        let mut meadow = meadow("plains");
         meadow.set_pointer(200.0, 250.0, 0.0, 0.0, true, "shears");
-        meadow.step(1.0 / 60.0);
+        let events = meadow.step(1.0 / 60.0, &mut Game::new(""));
+        assert!(events[1] > 0, "something should be cut");
         let packed = meadow.blades();
         let tags: Vec<f32> = packed.chunks(STRIDE).map(|blade| blade[7]).collect();
-        assert!(tags.iter().any(|tag| *tag >= FLAG_CUT), "something should be cut");
+        assert_eq!(
+            tags.iter().filter(|tag| **tag >= FLAG_CUT).count(),
+            events[1] as usize
+        );
         assert!(
             tags.iter().any(|tag| *tag % FLAG_CUT >= FLAG_SEEDED),
             "the plains have seed heads"
@@ -172,31 +353,101 @@ mod tests {
     }
 
     #[test]
-    fn the_pointer_brushes_and_can_be_cleared() {
-        let mut meadow = Meadow::grow("cape", 400.0, 300.0, 1).unwrap();
-        assert_eq!(meadow.step(1.0 / 60.0), 0);
+    fn the_front_rows_start_after_the_resident() {
+        let meadow = meadow("alps");
+        let (start, packed) = (meadow.front_start(), meadow.blades());
+        let row = |index: usize| packed[index * STRIDE + 7] % FLAG_SEEDED;
+        assert!(start > 0 && start < meadow.blade_count());
+        assert!(row(start - 1) <= 6.0 && row(start) >= 7.0);
+        let resident = meadow.resident();
+        assert!(
+            packed[(start - 1) * STRIDE + 1] < resident[1],
+            "rows behind are rooted above its feet"
+        );
+        assert!(
+            packed[start * STRIDE + 1] > resident[1],
+            "rows in front are rooted below its feet"
+        );
+    }
+
+    #[test]
+    fn brushing_is_recorded_in_the_game() {
+        let (mut meadow, mut game) = (meadow("cape"), Game::new(""));
+        assert_eq!(meadow.step(1.0 / 60.0, &mut game), vec![0; 6]);
         meadow.set_pointer(200.0, 250.0, 0.0, 0.0, false, "no-such-tool");
-        assert!(meadow.step(1.0 / 60.0) > 0);
+        let events = meadow.step(1.0 / 60.0, &mut game);
+        assert!(events[0] > 0);
+        assert_eq!(game.brushed(), f64::from(events[0]));
         meadow.clear_pointer();
-        assert_eq!(meadow.step(1.0 / 60.0), 0);
+        assert_eq!(meadow.step(1.0 / 60.0, &mut game)[0], 0);
     }
 
     #[test]
     fn the_resident_is_reported_and_reacts() {
-        let mut meadow = Meadow::grow("highveld", 800.0, 300.0, 1).unwrap();
+        let (mut meadow, mut game) = (meadow("highveld"), Game::new(""));
         let at = meadow.resident();
         assert_eq!((at.len(), at[4]), (5, 0.0));
         meadow.set_pointer(at[0] + 20.0, at[1] - 10.0, 3000.0, 0.0, false, "hand");
-        meadow.step(1.0 / 60.0);
-        assert_eq!(meadow.resident()[4], 6.0, "a startled meerkat hides");
+        let events = meadow.step(1.0 / 60.0, &mut game);
+        assert_eq!(
+            (meadow.resident()[4], events[4]),
+            (6.0, 1),
+            "a startled meerkat hides"
+        );
+    }
+
+    #[test]
+    fn a_level_up_is_reported_once() {
+        let (mut meadow, mut game) = (meadow("cape"), Game::new(r#"{"xp":59,"brush_carry":24}"#));
+        assert!(!game.fresh() && !game.water_unlocked());
+        meadow.set_pointer(200.0, 250.0, 0.0, 0.0, false, "hand");
+        assert_eq!(meadow.step(1.0 / 60.0, &mut game)[5], 2);
+        assert_eq!(meadow.step(1.0 / 60.0, &mut game)[5], 0);
+        assert!(game.water_unlocked());
+        assert_eq!(game.level(), 2);
+        assert_eq!(game.level_progress()[1], 120);
+    }
+
+    #[test]
+    fn progress_round_trips_through_the_same_json_as_the_terminal_app() {
+        let mut game = Game::new("");
+        assert!(game.fresh());
+        assert!(game.visit("mara") && !game.visit("mara") && !game.visit("atlantis"));
+        assert_eq!(game.check_in(100), 1);
+        assert_eq!(game.check_in(101), 2);
+        let again = Game::new(&game.json());
+        assert!(!again.fresh());
+        assert_eq!(
+            (again.streak(), again.last_region().as_deref()),
+            (2, Some("mara"))
+        );
+        assert_eq!(again.trust("mara"), "wary");
+        assert_eq!(again.trust("atlantis"), "wary");
+        assert!(Game::new("{ not json").fresh());
     }
 
     #[test]
     fn unknown_names_are_rejected() {
-        assert!(Meadow::grow("atlantis", 400.0, 300.0, 1).is_none());
-        let mut meadow = Meadow::grow("alps", 400.0, 300.0, 1).unwrap();
+        assert!(Meadow::grow("atlantis", 400.0, 300.0, 1, 1.0).is_none());
+        let mut meadow = meadow("alps");
         assert!(meadow.set_weather("storm"));
+        assert!(meadow.wind() > 0.9);
+        meadow.set_wind_dir(-1.0);
+        assert!(meadow.wind() < -0.9);
         assert!(!meadow.set_weather("sharknado"));
-        assert_eq!(regions().len(), 12);
+    }
+
+    #[test]
+    fn regions_are_described_for_the_page() {
+        let json = regions_json();
+        let regions: Vec<serde_json::Value> = serde_json::from_str(&json).unwrap();
+        assert_eq!(regions.len(), 12);
+        let cotswolds = &regions[3];
+        assert_eq!(cotswolds["slug"], "cotswolds");
+        assert_eq!(cotswolds["resident"], "hedgehog");
+        assert_eq!(cotswolds["fur"], "#8a6a4a");
+        assert_eq!(cotswolds["spiky"], true);
+        assert_eq!(cotswolds["grass"].as_array().unwrap().len(), 3);
+        assert_eq!(regions[0]["upright"], true);
     }
 }
