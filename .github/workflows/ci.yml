@@ -52,7 +52,7 @@ jobs:
           cargo run --locked --quiet -p grass-tui -- stats
 
   plugin:
-    name: Claude Code plugin and Herdr mod (${{ matrix.os }})
+    name: plugin, Herdr mod and install scripts (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -70,12 +70,24 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           shellcheck --shell=sh --external-sources --severity=warning shells/claude-code/scripts/*.sh shells/claude-code/tests/run.sh
-          shellcheck --severity=warning scripts/*.sh
+          shellcheck --severity=warning scripts/build-web.sh scripts/in-docker.sh
+          shellcheck --shell=sh --severity=warning scripts/install.sh scripts/tests/install.sh
           shellcheck --shell=sh --severity=warning shells/herdr/install.sh
       - name: Test the scripts
         run: sh shells/claude-code/tests/run.sh
       - name: Check the Herdr mod against the core
         run: node shells/herdr/tests/check.mjs
+      - name: Test the install script
+        if: runner.os == 'Linux'
+        run: sh scripts/tests/install.sh
+      - name: Test the Windows install script, in both PowerShells
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File scripts/tests/install.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/tests/install.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
   web:
     name: web bundle and VS Code extension

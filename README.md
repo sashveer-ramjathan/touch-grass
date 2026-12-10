@@ -25,6 +25,21 @@ level and streak are the same everywhere.
 
 ## The terminal meadow
 
+Install the released program (once there is a release; the repository is private, so downloading
+needs the [GitHub CLI](https://cli.github.com), signed in):
+
+```bash
+sh scripts/install.sh                                              # macOS and Linux, into ~/.local/bin
+powershell -ExecutionPolicy Bypass -File scriptsinstall.ps1      # Windows, into %LOCALAPPDATA%Programs	ouch-grass
+```
+
+Both take a version (`--version 0.1.0`, `-Version 0.1.0`), another place to install to (`--to`,
+`-To`), and a folder of release files you downloaded yourself (`--from`, `-From`). They check the
+file against the release's checksums before unpacking it, and run it once to make sure it starts.
+On Windows, `-AddToPath` also puts the folder on your PATH.
+
+Or run it from source:
+
 ```bash
 cargo run --release -p grass-tui                  # open the meadow where you were last
 cargo run --release -p grass-tui -- mara storm    # pick a region and weather
@@ -116,6 +131,7 @@ scripts/build-web.sh                              # WebAssembly core and binding
 (cd shells/vscode && npm ci && npm run check:web && npm test)
 (cd shells/vscode && npm run test:integration)    # opens the meadow inside a real VS Code
 sh shells/claude-code/tests/run.sh                # the Claude Code plugin's scripts
+sh scripts/tests/install.sh                       # the install script (scripts	estsinstall.ps1 on Windows)
 node shells/herdr/tests/check.mjs                 # the Herdr mod, against the core's rules
 ```
 
@@ -139,8 +155,9 @@ git tag v0.1.0 && git push origin v0.1.0
 The `release` workflow builds `touchgrass` for Linux, Windows and both kinds of Mac, packages the VS
 Code extension, and publishes them with checksums as a GitHub release. Running the workflow by hand
 (Actions, release, Run workflow) builds the same files and attaches them to the run without
-publishing. The programs are not code-signed yet, so a managed Windows machine or macOS Gatekeeper
-may refuse to run them.
+publishing. Either way each job installs what it has just packed with the install script and runs
+it. The programs are not code-signed yet, so a managed Windows machine or macOS Gatekeeper may
+refuse to run them; the install scripts say so when that happens.
 
 ## Decisions
 
@@ -160,4 +177,4 @@ may refuse to run them.
 - [x] **M3 The world:** twelve regions and their animals' behaviour, live weather for a city in the VS Code view and the terminal app, and the opt-in lookup of your city from your IP address.
 - [x] **M4 The game:** shared state file (hosts open at once fold each other's progress in), tools, XP, friendship, the calm meter and deep breaths, badges, a stamp for each region earned by what that place is known for, five quests a region and three a day, the field guide in the VS Code view and the terminal app (`G`), and bonus XP for a break taken while Claude is at its limit.
 - [ ] **M5 IntelliJ, the Herdr panel and the Claude Code plugin:** the Claude Code plugin with `/touch-grass:open`, the limit nudge and the status line segment (done); the Herdr mod with a stats panel and command palette entries that open the meadow (done); IntelliJ (to do).
-- [ ] **M6 Polish:** the weekly recap, as a card to copy or save from the field guide and as `touchgrass recap` (done); sound in the VS Code and browser views, off until turned on (done); install script, first tagged release (to do).
+- [ ] **M6 Polish:** the weekly recap, as a card to copy or save from the field guide and as `touchgrass recap` (done); sound in the VS Code and browser views, off until turned on (done); install scripts for macOS, Linux and Windows (done); first tagged release (to do).

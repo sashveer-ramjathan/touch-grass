@@ -95,6 +95,19 @@ jobs:
           first=${TARGETS%% *}
           "target/$first/release/touchgrass" version
           COLUMNS=80 LINES=20 "target/$first/release/touchgrass" preview
+      - name: Install what was packed, the way a user would
+        shell: bash
+        run: |
+          # The checksums are written again when the release is published; these are for this check.
+          mkdir -p check && cp dist/* check/
+          (cd check && if command -v sha256sum >/dev/null; then sha256sum touchgrass-*; else shasum -a 256 touchgrass-*; fi > SHA256SUMS)
+          if [ "$RUNNER_OS" = Windows ]; then
+            pwsh -NoProfile -File scripts/install.ps1 -From check -To "$RUNNER_TEMP/touch-grass-bin"
+            "$RUNNER_TEMP/touch-grass-bin/touchgrass.exe" version
+          else
+            sh scripts/install.sh --from check --to "$RUNNER_TEMP/touch-grass-bin"
+            "$RUNNER_TEMP/touch-grass-bin/touchgrass" version
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: terminal-${{ matrix.os }}
