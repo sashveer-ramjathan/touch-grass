@@ -301,6 +301,10 @@ jobs:
             --notes-file notes.md
       - name: Mark the release pull request as released
         run: |
+          # release-please makes the "pending" label itself, but not this one, and it will not open the
+          # next release pull request while a merged one still says "pending".
+          gh label create "autorelease: tagged" --repo "$GITHUB_REPOSITORY" --color ededed \
+            --description "The release for this pull request has been published" --force
           for number in $(gh pr list --repo "$GITHUB_REPOSITORY" --state merged --label "autorelease: pending" --json number --jq '.[].number'); do
             gh pr edit "$number" --repo "$GITHUB_REPOSITORY" --remove-label "autorelease: pending" --add-label "autorelease: tagged"
           done
