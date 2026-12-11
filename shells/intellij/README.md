@@ -104,10 +104,14 @@ The verifier does not know which plugin can see which classes. Version 1.0.1 fai
 and the verifier passes a build with that mistake. A unit test (`DescriptorTest`) now checks that
 `plugin.xml` asks for it, which guards that one line and nothing like it.
 
-Not tested, because it needs a running IDE and nobody has yet opened this plugin in one: everything
-on the browser's side. That is: that JCEF serves the page from the plugin's resources and the meadow
+Tried by hand, with version 1.0.2 in IntelliJ IDEA 2026.2 on Windows: the tool window opens, the
+meadow draws and answers the pointer, the controls along the bottom work, and the status bar shows
+the level and streak from the shared progress file.
+
+Not covered by any automatic test, because it needs a running IDE (a test for that is planned):
+everything on the browser's side. That is: that JCEF serves the page from the plugin's resources and the meadow
 draws; that the bridge reaches Kotlin and messages reach the page; that local storage keeps the view
 between restarts; GPU drawing inside JCEF (the page falls back to software drawing if WebGL is not
 there); that the meadow stops drawing while the tool window is hidden; keyboard focus and the keys
-above; and how the tool window, status bar widget, settings page and icons look. Treat those as
-written with care but unproven until someone tries the zip.
+above; and how the tool window, status bar widget, settings page and icons look. Beyond what
+the paragraph above lists, treat those as written with care but not proven one by one.

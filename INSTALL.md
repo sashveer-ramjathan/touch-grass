@@ -175,8 +175,8 @@ icon, **Install Plugin from Disk...**, choose the zip (do not unpack it), restar
 uses (`C:\Users\...` on Windows, not `/c/Users/...`).
 
 **Check:** you cannot check this from a shell. Ask the person whether the tool window shows the
-meadow. This plugin has been built and unit-tested but, as of its first version, not yet tried in a
-running IDE; if it does not work, say so plainly and point them at
+meadow. From version 1.0.2 the plugin is known to work in a 2026.2 IDE; version 1.0.1 does not open
+there and has to be uninstalled first. If it does not work, say so plainly and point them at
 [shells/intellij](shells/intellij/README.md), "What is tested, and what is not".
 
 ### Herdr
