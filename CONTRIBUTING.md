@@ -12,7 +12,10 @@ This is a joke with a test suite. Contributions to either half are welcome.
    `feat(web): a hedgehog that sighs` or `fix(core): the streak resets a day early`.
    The title becomes the release note and decides the next version, so write it for a player.
 
-CI has to pass before a merge. Pull requests are squash-merged.
+CI has to pass before a merge. Pull requests are squash-merged. The rules that enforce this are kept in
+`.github/rulesets`; a maintainer applies them with
+`gh api repos/OWNER/REPO/rulesets --input .github/rulesets/protect-main.json` (and the same for
+`release-tags.json`), or imports them under Settings, Rules.
 
 ## Keep yourself out of it
 
