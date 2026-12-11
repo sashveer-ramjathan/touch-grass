@@ -20,7 +20,7 @@ For VS Code, JetBrains IDEs, Herdr, Claude Code and the terminal. Irresponsibly 
 ![sunscreen: not required](https://img.shields.io/badge/sunscreen-not%20required-e9a23b)
 ![going outside: optional](https://img.shields.io/badge/going%20outside-optional-8b6f5a)
 
-[Why](#why-does-this-exist) · [Install](#install) · [The world](#the-world) · [The game](#the-game) · [The science](#is-there-any-science-to-this) · [How it works](#how-it-works) · [Project tree](#project-tree) · [FAQ](#faq) · [Roadmap](#roadmap)
+[Why](#why-does-this-exist) · [Install](#install) · [The world](#the-world) · [The game](#the-game) · [The science](#is-there-any-science-to-this) · [How it works](#how-it-works) · [Project tree](#project-tree) · [FAQ](#faq) · [Coming soon](#coming-soon) · [Roadmap](#roadmap)
 
 <img src="docs/images/demo.png" alt="The meadow on the Cape Peninsula: grass leaning in a breeze and a dassie that has come over to the hand" width="88%">
 
@@ -32,9 +32,10 @@ For VS Code, JetBrains IDEs, Herdr, Claude Code and the terminal. Irresponsibly 
 > different hosts, so that I can technically say I touched grass today.
 
 > [!NOTE]
-> **Status: early.** The terminal meadow, the VS Code extension, the Claude Code plugin and the
-> Herdr panel work. The JetBrains plugin builds and passes its tests but has not yet been tried in a
-> running IDE. Releases hold a build of each for Windows, macOS and Linux: see [Install](#install).
+> **Status: it works.** Every host has been opened and used by a person, not only by its tests: the
+> terminal meadow, the VS Code extension, the JetBrains plugin, the Claude Code plugin and the Herdr
+> panel. Releases hold a build of each for Windows, macOS and Linux: see [Install](#install). What
+> is next is under [Coming soon](#coming-soon).
 
 > [!WARNING]
 > This does not count as going outside. Your doctor, your mother and
@@ -227,11 +228,14 @@ unpack it) and restart the IDE.
 
 Either way, the meadow is under **View | Tool Windows | Touch Grass**.
 
+<img src="docs/images/jetbrains.jpg" alt="The Touch Grass tool window in IntelliJ IDEA: the Highveld at midday, a meerkat standing in the grass, and the tools, region, weather and level along the bottom" width="100%">
+
+Tried in IntelliJ IDEA 2026.2 on Windows, from version 1.0.2.
+
 > [!NOTE]
 > Version 1.0.1 does not open in IDEs from 2026.2 on, and later versions have a different plugin ID.
-> If you installed 1.0.1, uninstall it before installing a later one, or the IDE loads both. The
-> automatic checks cannot open a tool window in a running IDE, so if it misbehaves in yours,
-> [say how it went](https://github.com/sashveer-ramjathan/touch-grass/issues).
+> If you installed 1.0.1, uninstall it before installing a later one, or the IDE loads both. If the
+> plugin misbehaves in your IDE, [say how it went](https://github.com/sashveer-ramjathan/touch-grass/issues).
 
 ### Claude Code
 
@@ -769,6 +773,23 @@ it builds everything first and only then publishes, so a release is never half-e
 | First version | Every host in the plan. |
 | Should this exist | No. Shipping anyway. |
 
+## Coming soon
+
+What is planned, in no promised order. The grass grows when it grows.
+
+| | | |
+|---|---|---|
+| 🌺 **Places that are somewhere** | Flora that really grows in each region, more animals than the one resident, and a landmark or two, so a meadow reads as its place at a glance | [#25](https://github.com/sashveer-ramjathan/touch-grass/issues/25) |
+| 🏔️ **Deeper backdrops** | More behind the meadow: layered distance, skies and light with more in them | [#22](https://github.com/sashveer-ramjathan/touch-grass/issues/22) |
+| 💧 **Water you can see** | Pouring, splashing, wet ground, and grass and flowers that show they were watered | [#26](https://github.com/sashveer-ramjathan/touch-grass/issues/26) |
+| 🐾 **Residents that say more** | Clearer reactions to what you do, and reactions to the shears and the watering can, each species in its own way | [#24](https://github.com/sashveer-ramjathan/touch-grass/issues/24), [#26](https://github.com/sashveer-ramjathan/touch-grass/issues/26) |
+| 🥕 **Feeding, and more to do together** | New ways to spend time with the resident. Planned for the next major version | [#23](https://github.com/sashveer-ramjathan/touch-grass/issues/23) |
+| 🔏 **Signed builds** | Finding out how to sign every file a release holds, so fewer machines refuse to run them | [#27](https://github.com/sashveer-ramjathan/touch-grass/issues/27) |
+| 🧪 **A test inside a real IDE** | The JetBrains plugin opened in a running IDE by CI, as the VS Code extension already is | [#29](https://github.com/sashveer-ramjathan/touch-grass/issues/29) |
+| 🩹 **A kinder Herdr message** | A plain sentence, not a raw error, when the terminal app is not installed | [#21](https://github.com/sashveer-ramjathan/touch-grass/issues/21) |
+
+Have an idea? [Open an issue](https://github.com/sashveer-ramjathan/touch-grass/issues).
+
 ## Roadmap
 
 - [x] **M0 Repository and pipelines:** the repository, workspace, CI on Linux, Windows and macOS, release pipeline.
@@ -776,7 +797,7 @@ it builds everything first and only then publishes, so a release is never half-e
 - [x] **M2 Grass in VS Code:** GPU renderer on the WebAssembly core, software fallback, the extension with settings, shared progress, a status bar item and an integration test that opens it inside a real VS Code.
 - [x] **M3 The world:** twelve regions and their animals' behaviour, live weather for a city, and the opt-in lookup of your city from your IP address.
 - [x] **M4 The game:** shared state file, tools, XP, friendship, the calm meter and deep breaths, badges, a stamp for each region, five quests a region and three a day, the field guide, and bonus XP for a break taken while Claude is at its limit.
-- [ ] **M5 JetBrains, the Herdr panel and the Claude Code plugin:** the Claude Code plugin (done); the Herdr mod (done); the JetBrains plugin (built and unit-tested; trying it in a running IDE is to do).
+- [x] **M5 JetBrains, the Herdr panel and the Claude Code plugin:** the Claude Code plugin, the Herdr mod and the JetBrains plugin, which first opened in a running IDE with version 1.0.2.
 - [x] **M6 Polish:** the weekly recap, sound, install scripts and install instructions an agent can follow, and the first tagged release.
 - [ ] **M7 Go outside:** blocked. No owner.
 
