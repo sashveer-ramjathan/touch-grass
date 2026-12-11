@@ -34,7 +34,7 @@ For VS Code, JetBrains IDEs, Herdr, Claude Code and the terminal. Irresponsibly 
 > [!NOTE]
 > **Status: early.** The terminal meadow, the VS Code extension, the Claude Code plugin and the
 > Herdr panel work. The JetBrains plugin builds and passes its tests but has not yet been tried in a
-> running IDE. There is no tagged release yet, so installing means building from source for now.
+> running IDE. Releases hold a build of each for Windows, macOS and Linux: see [Install](#install).
 
 > [!WARNING]
 > This does not count as going outside. Your doctor, your mother and
@@ -635,7 +635,7 @@ it builds everything first and only then publishes, so a release is never half-e
 - [x] **M3 The world:** twelve regions and their animals' behaviour, live weather for a city, and the opt-in lookup of your city from your IP address.
 - [x] **M4 The game:** shared state file, tools, XP, friendship, the calm meter and deep breaths, badges, a stamp for each region, five quests a region and three a day, the field guide, and bonus XP for a break taken while Claude is at its limit.
 - [ ] **M5 JetBrains, the Herdr panel and the Claude Code plugin:** the Claude Code plugin (done); the Herdr mod (done); the JetBrains plugin (built and unit-tested; trying it in a running IDE is to do).
-- [ ] **M6 Polish:** the weekly recap (done); sound (done); install scripts and install instructions an agent can follow (done); first tagged release (to do).
+- [x] **M6 Polish:** the weekly recap, sound, install scripts and install instructions an agent can follow, and the first tagged release.
 - [ ] **M7 Go outside:** blocked. No owner.
 
 ## Licence
