@@ -4,6 +4,7 @@ description = "Touch Grass core compiled to WebAssembly for the VS Code and Inte
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [lib]

@@ -1,5 +1,5 @@
 // Copies the shared web bundle (/web, with the WebAssembly core built into /web/pkg) into media/,
-// which is what the extension ships and its webview loads.
+// which is what the extension ships and its webview loads, and the licence next to package.json.
 import { cp, mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,4 +21,5 @@ await mkdir(join(media, 'pkg'), { recursive: true });
 const pages = (await readdir(web)).filter((name) => name.endsWith('.js') || name.endsWith('.css'));
 for (const name of pages) await cp(join(web, name), join(media, name));
 for (const name of core) await cp(join(web, 'pkg', name), join(media, 'pkg', name));
+await cp(join(web, '..', 'LICENSE'), join(here, '..', 'LICENSE'));
 console.log(`copy-web: ${pages.length + core.length} files in media/`);

@@ -1,5 +1,6 @@
 # Built: the compiled extension, and the web bundle copied in from /web.
 out/
 media/
+LICENSE
 # VS Code downloaded by the integration test.
 .vscode-test/

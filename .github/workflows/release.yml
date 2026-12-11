@@ -122,7 +122,7 @@ jobs:
             cargo build --release --locked -p grass-tui --target "$target"
             name="touchgrass-$VERSION-$target"
             mkdir -p "pack/$name"
-            cp README.md "pack/$name/"
+            cp README.md LICENSE "pack/$name/"
             if [ "$RUNNER_OS" = Windows ]; then
               cp "target/$target/release/touchgrass.exe" "pack/$name/"
               (cd pack && 7z a -bso0 "../dist/$name.zip" "$name")

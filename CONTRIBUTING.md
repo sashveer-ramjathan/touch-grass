@@ -12,6 +12,9 @@ This is a joke with a test suite. Contributions to either half are welcome.
    `feat(web): a hedgehog that sighs` or `fix(core): the streak resets a day early`.
    The title becomes the release note and decides the next version, so write it for a player.
 
+By contributing you agree that your change is released under the [MIT licence](LICENSE), like the
+rest of the project.
+
 CI has to pass before a merge. Pull requests are squash-merged. The rules that enforce this are kept in
 `.github/rulesets`; a maintainer applies them with
 `gh api repos/OWNER/REPO/rulesets --input .github/rulesets/protect-main.json` (and the same for
