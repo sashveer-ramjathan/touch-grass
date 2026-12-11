@@ -195,7 +195,7 @@ dependencies = [
 
 [[package]]
 name = "grass-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -203,7 +203,7 @@ dependencies = [
 
 [[package]]
 name = "grass-tui"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "crossterm",
  "grass-core",
@@ -213,7 +213,7 @@ dependencies = [
 
 [[package]]
 name = "grass-wasm"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "grass-core",
  "serde",

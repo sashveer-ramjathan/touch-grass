@@ -4,7 +4,7 @@ members = ["crates/grass-core", "crates/grass-tui", "crates/grass-wasm"]
 
 [workspace.package]
 # The release workflow writes this line; scripts/version.mjs copies it to the other files.
-version = "0.1.0" # x-release-please-version
+version = "1.0.0" # x-release-please-version
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"

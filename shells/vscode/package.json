@@ -2,7 +2,7 @@
   "name": "touch-grass",
   "displayName": "Touch Grass",
   "description": "A meadow in your editor. Brush the grass, befriend the animal that lives there, keep a streak.",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "publisher": "touch-grass",
   "private": true,
   "license": "MIT",
