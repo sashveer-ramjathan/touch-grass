@@ -27,6 +27,8 @@ const SAFE_EMAIL = [
   /@users\.noreply\.github\.com$/i,
   /^(noreply|no-reply|donotreply|do-not-reply)@/i,
   /^git@/i,
+  // Dependabot signs its commits off with GitHub's own public address.
+  /^support@github\.com$/i,
   /@(example|test|localhost)\.(com|org|net|invalid)$/i,
   /@example$/i,
 ];
