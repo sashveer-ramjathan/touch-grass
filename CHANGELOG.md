@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.2](https://github.com/sashveer-ramjathan/touch-grass/compare/v1.0.1...v1.0.2) (2026-12-11)
+
+
+### Fixed
+
+* **herdr:** install the mod's settings before its code ([#19](https://github.com/sashveer-ramjathan/touch-grass/issues/19)) ([c3577c5](https://github.com/sashveer-ramjathan/touch-grass/commit/c3577c577b9a478b986552c08a8d1d540d8fe3b4))
+* **intellij:** ask for the embedded browser, so the meadow opens in 2026.2 and later ([#28](https://github.com/sashveer-ramjathan/touch-grass/issues/28)) ([384b822](https://github.com/sashveer-ramjathan/touch-grass/commit/384b822128017d3be97697106817d25233bf9898))
+
 ## [1.0.1](https://github.com/sashveer-ramjathan/touch-grass/compare/v1.0.0...v1.0.1) (2026-12-11)
 
 
