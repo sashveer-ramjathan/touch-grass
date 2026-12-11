@@ -36,7 +36,9 @@ a commit, a screenshot or a pull request.
   address recorded on each commit. It also reads the pull request's title, branch name and
   description. If it fails, nothing else runs.
 - List words that are yours alone (name, employer, city) in a file called `.pi-denylist`, one a
-  line. Git ignores it, and the check then looks for those too.
+  line. Git ignores it, and the check then looks for those too. `bash scripts/private-words.sh`
+  walks you through it in your own terminal: what to list, what to leave out, a test against
+  what is already published, and (for a maintainer) the same list to CI as an encrypted secret.
 - Screenshots: a clean browser profile, made-up progress, and a city you do not live in.
 
 ## Working with an agent
