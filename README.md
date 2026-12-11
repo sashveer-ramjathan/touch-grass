@@ -145,8 +145,8 @@ Then run `touchgrass`. To leave, press `q`; to go outside, close the laptop.
 The script downloads the latest release for your machine, refuses it unless it matches the published
 checksum, installs it, and runs it once to prove it works. It goes into `~/.local/bin` on macOS and
 Linux and `%LOCALAPPDATA%\Programs\touch-grass` on Windows. Run the same command again to update.
-(It is good manners to read any script from the internet before piping it into a shell.
-[Here](scripts/install.sh) [they are](scripts/install.ps1).)
+It is good manners to read a script from the internet before piping it into a shell:
+[install.sh](scripts/install.sh), [install.ps1](scripts/install.ps1).
 
 If your shell says `touchgrass: command not found`, that folder is not on your PATH yet. The script
 tells you when that is the case and what to add; open a new terminal afterwards.
@@ -267,11 +267,33 @@ cd touch-grass
 rustup toolchain install   # the pinned toolchain and the WebAssembly target, from rust-toolchain.toml
 ```
 
-| To build | You need | Then |
-|---|---|---|
-| The terminal program | [Rust](https://rustup.rs); on Windows also the Visual Studio C++ Build Tools | `cargo install --path crates/grass-tui --locked` |
-| The VS Code extension | Rust and [Node](https://nodejs.org) 22 or later | `bash scripts/build-web.sh`<br>`cd shells/vscode && npm ci && npm run package`<br>`code --install-extension touch-grass.vsix --force` |
-| The JetBrains plugin | Rust and JDK 21 | `bash scripts/build-web.sh`<br>`cd shells/intellij && ./gradlew buildPlugin`<br>then install the zip in `build/distributions` from disk |
+| To build | You need |
+|---|---|
+| The terminal program | [Rust](https://rustup.rs); on Windows also the Visual Studio C++ Build Tools |
+| The VS Code extension | Rust, and [Node](https://nodejs.org) 22 or later |
+| The JetBrains plugin | Rust, and JDK 21 |
+
+**The terminal program**, into `~/.cargo/bin`:
+
+```sh
+cargo install --path crates/grass-tui --locked
+```
+
+**The VS Code extension:**
+
+```sh
+bash scripts/build-web.sh
+cd shells/vscode && npm ci && npm run package
+code --install-extension touch-grass.vsix --force
+```
+
+**The JetBrains plugin**, as a zip in `shells/intellij/build/distributions` to
+[install from disk](#jetbrains-ides):
+
+```sh
+bash scripts/build-web.sh
+cd shells/intellij && ./gradlew buildPlugin
+```
 
 On Windows, run these in Git Bash. `scripts/build-web.sh` compiles the simulation to WebAssembly,
 which the extension and the plugin both ship, so it comes first. The first Gradle run downloads an
