@@ -24,9 +24,13 @@ fi
 
 # Replace the whole folder, so a file dropped from a later version does not linger.
 rm -rf "$target"
+# mod.json goes in first: it says the mod docks nowhere. Herdr watches this folder, and a mod whose
+# code arrives before that file can be added to the open layout as a column.
+mkdir -p "$target"
+cp "$here/touch-grass/mod.json" "$target/"
 mkdir -p "$target/icons"
-cp "$here/touch-grass/"*.js "$here/touch-grass/mod.json" "$target/"
 cp "$here/touch-grass/icons/"*.svg "$target/icons/"
+cp "$here/touch-grass/"*.js "$target/"
 echo "install: copied the mod to $target"
 
 if command -v herdr-app >/dev/null 2>&1; then
