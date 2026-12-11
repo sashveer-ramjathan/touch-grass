@@ -46,7 +46,7 @@ test('a real-looking e-mail address is found, and never printed whole', () => {
 });
 
 test('addresses that name nobody are left alone', () => {
-  for (const address of ['12345+someone@users.noreply.github.com', 'noreply@github.com', 'you@example.com', 'git@github.com']) {
+  for (const address of ['12345+someone@users.noreply.github.com', 'noreply@github.com', 'you@example.com', 'git@github.com', 'support@github.com']) {
     assert.ok(safeEmail(address), address);
   }
   assert.deepEqual(scanLine('clone git@github.com:owner/repo.git or write to you@example.com'), []);
@@ -129,6 +129,8 @@ test('a name on a commit is checked against the denylist', () => {
 test('a co-author trailer with a real address is found in loose text, a no-reply one is not', () => {
   assert.equal(scanText('fix: a thing\n\nCo-authored-by: Jo <jo@bigcorp.com>', 'the message').length, 1);
   assert.deepEqual(scanText('Co-authored-by: A Bot <noreply@example-vendor.com>', 'the message'), []);
+  assert.deepEqual(scanText('Signed-off-by: dependabot[bot] <support@github.com>', 'the message'), []);
+  assert.equal(scanText('Signed-off-by: Jo <support@bigcorp.com>', 'the message').length, 1);
   assert.equal(scanText('one\ntwo jo@bigcorp.com', 'the title')[0].where, 'the title, line 2');
 });
 
