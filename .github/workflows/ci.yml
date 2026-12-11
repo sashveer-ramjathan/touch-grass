@@ -163,7 +163,8 @@ jobs:
       - name: Test, build and check the plugin
         working-directory: shells/intellij
         # verifyPlugin checks the built plugin against real IDEs (the oldest supported and the newest)
-        # for classes and methods that are not there. Nothing else here would notice.
+        # for classes and methods that are gone, dependencies the IDE lacks and a descriptor the
+        # Marketplace would refuse. It is not a running IDE: see "What is tested" in the README there.
         run: ./gradlew test buildPlugin verifyPluginStructure verifyPlugin --console=plain
       - uses: actions/upload-artifact@v7
         with:

@@ -1,6 +1,7 @@
-// What plugin.xml has to say for the IDE to load the plugin at all. These are rules the compiler and
-// the other tests cannot see: version 1.0.1 compiled, passed every test, and then failed with
-// NoClassDefFoundError in a 2026.2 IDE because the descriptor did not ask for the embedded browser.
+// What plugin.xml has to say for the plugin's classes to find the IDE's. Neither the compiler, the
+// other tests nor JetBrains' plugin verifier see these rules: version 1.0.1 compiled, passed every
+// test, and then failed with NoClassDefFoundError in a 2026.2 IDE because the descriptor did not ask
+// for the embedded browser. A build with that mistake still passes the verifier.
 
 package dev.touchgrass.intellij
 

@@ -69,9 +69,11 @@ intellijPlatform {
 
   pluginVerification {
     ides {
-      // The oldest IDE the plugin claims to support, and the newest, to catch anything moved or
-      // removed since the one it is compiled against. The embedded browser moving into a plugin of
-      // its own in 2026.2 is the kind of thing only this finds: it compiles and unit-tests fine.
+      // The oldest IDE the plugin claims to support, and the newest, to catch anything removed since
+      // the one it is compiled against, a dependency the IDE does not have, and a descriptor the
+      // Marketplace would refuse. It does not know which plugin can see which classes: it passed a
+      // build without the dependency on the embedded browser, which fails in a running 2026.2.
+      // DescriptorTest guards that line; only a running IDE proves the rest.
       create(IntelliJPlatformType.IntellijIdea, "2025.3.1")
       create(IntelliJPlatformType.IntellijIdea, "2026.3.1")
     }

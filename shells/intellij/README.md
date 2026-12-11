@@ -96,8 +96,13 @@ which are refused; the page with its policy and bridge added (against the real `
 and that progress full of quotes, `</script>` and line separators stays harmless on its way into the
 page. `verifyPluginStructure` checks the packaged plugin's descriptor and layout, and `verifyPlugin`
 runs JetBrains' plugin verifier on it against the oldest IDE it claims to support and the newest: it
-finds classes and methods that are not where the plugin expects them, which is how version 1.0.1
-failed in 2026.2 (it did not ask for the embedded browser, by then a plugin of its own).
+finds classes and methods that no longer exist, dependencies the IDE does not have, and a descriptor
+the Marketplace would refuse.
+
+The verifier does not know which plugin can see which classes. Version 1.0.1 failed in 2026.2 with
+`NoClassDefFoundError` because it did not ask for the embedded browser, by then a plugin of its own,
+and the verifier passes a build with that mistake. A unit test (`DescriptorTest`) now checks that
+`plugin.xml` asks for it, which guards that one line and nothing like it.
 
 Not tested, because it needs a running IDE and nobody has yet opened this plugin in one: everything
 on the browser's side. That is: that JCEF serves the page from the plugin's resources and the meadow
