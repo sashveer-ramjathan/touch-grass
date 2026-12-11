@@ -276,13 +276,13 @@ jobs:
           merge-multiple: true
       - name: Write the JetBrains update feed and the checksums
         run: |
-          since=$(sed -n 's/.*sinceBuild = "\([0-9]*\)".*/\1/p' shells/intellij/build.gradle.kts)
+          since=$(sed -n 's/.*sinceBuild = "\([0-9.]*\)".*/\1/p' shells/intellij/build.gradle.kts)
           [ -n "$since" ] || { echo "::error::no sinceBuild in shells/intellij/build.gradle.kts"; exit 1; }
           # An IDE that has this file's address as a plugin repository offers each new version by itself.
           cat > dist/updatePlugins.xml <<XML
           <?xml version="1.0" encoding="UTF-8"?>
           <plugins>
-            <plugin id="dev.touchgrass.intellij" url="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/touch-grass-intellij-$VERSION.zip" version="$VERSION">
+            <plugin id="dev.touchgrass" url="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/touch-grass-intellij-$VERSION.zip" version="$VERSION">
               <idea-version since-build="$since"/>
               <name>Touch Grass</name>
             </plugin>

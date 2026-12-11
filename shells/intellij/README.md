@@ -9,9 +9,10 @@ Code extension shows (the page in `web/`, unchanged), in a tool window.
   meadow. Right-click the status bar to hide it.
 - **Settings | Tools | Touch Grass** has the settings.
 
-It needs only the IntelliJ Platform, so it installs in IntelliJ IDEA, PyCharm, WebStorm, Rider and
-the rest, from 2025.3 on. The meadow is drawn by the IDE's embedded browser (JCEF); in an IDE started
-on a runtime without it, the tool window says so instead.
+It needs only the IntelliJ Platform and its embedded browser (JCEF), so it installs in IntelliJ IDEA,
+PyCharm, WebStorm, Rider and the rest, from 2025.3.1 on. The meadow is drawn by that browser. Since
+2026.2 the browser is a bundled plugin of its own ("Web Browser (JCEF)"), which has to be enabled; in
+an IDE started on a runtime without a browser, the tool window says so instead.
 
 Keys, when the meadow has focus: `1` hand, `2` shears, `3` watering can (from level 2), `R` next
 region, `W` weather, `T` time of day, `D` turn the wind, `G` the field guide, `M` sound (off until you
@@ -93,7 +94,10 @@ skip; the Claude limit note; the status bar text; the messages to and from the p
 answers to them, against a real folder; which addresses are served, with which content type, and
 which are refused; the page with its policy and bridge added (against the real `web/index.html`);
 and that progress full of quotes, `</script>` and line separators stays harmless on its way into the
-page. `verifyPluginStructure` checks the packaged plugin's descriptor and layout.
+page. `verifyPluginStructure` checks the packaged plugin's descriptor and layout, and `verifyPlugin`
+runs JetBrains' plugin verifier on it against the oldest IDE it claims to support and the newest: it
+finds classes and methods that are not where the plugin expects them, which is how version 1.0.1
+failed in 2026.2 (it did not ask for the embedded browser, by then a plugin of its own).
 
 Not tested, because it needs a running IDE and nobody has yet opened this plugin in one: everything
 on the browser's side. That is: that JCEF serves the page from the plugin's resources and the meadow

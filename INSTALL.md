@@ -45,7 +45,7 @@ Rules that hold throughout:
 | --- | --- | --- |
 | [Terminal](#terminal) | The `touchgrass` program: the meadow drawn in the terminal | Nothing else |
 | [VS Code](#vs-code-cursor-windsurf-vscodium) and its forks | The Touch Grass extension: the meadow in a tab, the side bar and the bottom panel | VS Code 1.90 or later |
-| [JetBrains IDEs](#jetbrains-ides) | The Touch Grass plugin: the meadow in a tool window | A 2025.3 or later IDE |
+| [JetBrains IDEs](#jetbrains-ides) | The Touch Grass plugin: the meadow in a tool window | A 2025.3.1 or later IDE |
 | [Herdr](#herdr) | A stats panel and command palette entries | Herdr, and the terminal program |
 | [Claude Code](#claude-code) | A plugin: `/touch-grass:open`, a nudge when a usage limit stops Claude | Claude Code; works best with the terminal program or the VS Code extension |
 

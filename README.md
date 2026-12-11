@@ -119,7 +119,7 @@ your level and streak follow you around.
 |---|---|---|---|
 | A terminal | `touchgrass`, the meadow drawn in text | [One command](#terminal) | Nothing |
 | VS Code, Cursor, Windsurf, VSCodium | The meadow in a tab, the side bar or the bottom panel | [A `.vsix` file](#vs-code-and-its-forks) | VS Code 1.90 or later |
-| A JetBrains IDE | The meadow in a tool window | [A plugin repository, or a zip](#jetbrains-ides) | A 2025.3 or later IDE |
+| A JetBrains IDE | The meadow in a tool window | [A plugin repository, or a zip](#jetbrains-ides) | A 2025.3.1 or later IDE |
 | Claude Code | `/touch-grass:open`, and a nudge when a usage limit stops Claude | [Two commands](#claude-code) | The terminal program or the VS Code extension |
 | Herdr | A stats panel and command palette entries | [One script](#herdr) | The terminal program |
 
@@ -228,8 +228,10 @@ unpack it) and restart the IDE.
 Either way, the meadow is under **View | Tool Windows | Touch Grass**.
 
 > [!NOTE]
-> The plugin builds and passes its tests, but nobody has yet reported back from a running IDE. If
-> you are the first, [say how it went](https://github.com/sashveer-ramjathan/touch-grass/issues).
+> Version 1.0.1 does not open in IDEs from 2026.2 on, and later versions have a different plugin ID.
+> If you installed 1.0.1, uninstall it before installing a later one, or the IDE loads both. Every
+> build is now checked against real IDEs with JetBrains' plugin verifier; if it misbehaves in yours,
+> [say how it went](https://github.com/sashveer-ramjathan/touch-grass/issues).
 
 ### Claude Code
 

@@ -1,7 +1,10 @@
 <!-- What the plugin is and what it adds to the IDE: a tool window with the meadow, a status bar
-     widget and a settings page. It needs nothing beyond the platform, so it runs in every JetBrains IDE. -->
+     widget and a settings page. It needs the platform and its embedded browser, which every JetBrains
+     IDE has, so it runs in all of them. -->
 <idea-plugin>
-  <id>dev.touchgrass.intellij</id>
+  <!-- No product name in the ID: the JetBrains Marketplace and its plugin verifier refuse an ID that
+       contains "intellij". The Kotlin package keeps its name; only this ID is what an IDE knows us by. -->
+  <id>dev.touchgrass</id>
   <name>Touch Grass</name>
   <version>1.0.1</version>
   <vendor>Touch Grass</vendor>
@@ -13,6 +16,10 @@
   ]]></description>
 
   <depends>com.intellij.modules.platform</depends>
+  <!-- The meadow is a web page in the embedded browser (JCEF). Since 2026.2 that is a plugin of its
+       own, and its classes are only visible to plugins that say they need it. The name exists from
+       2025.3.1 on, which is why that is the oldest IDE supported (sinceBuild in build.gradle.kts). -->
+  <depends>com.intellij.modules.jcef</depends>
 
   <extensions defaultExtensionNs="com.intellij">
     <toolWindow id="Touch Grass" anchor="bottom" icon="/icons/grass.svg" canCloseContents="false"
