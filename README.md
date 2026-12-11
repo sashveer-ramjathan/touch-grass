@@ -433,7 +433,8 @@ line. One limit pays once, so no, you cannot farm XP by getting rate-limited on 
 
 ```mermaid
 flowchart LR
-    C["Push or<br/>pull request"] --> CI
+    C["Push or<br/>pull request"] --> PI["Nothing personal?<br/>files, messages,<br/>names on commits"]
+    PI --> CI
     subgraph CI["ci"]
         direction LR
         L1["fmt + clippy"]
@@ -442,8 +443,8 @@ flowchart LR
         P1["plugin, Herdr mod,<br/>install scripts"]
         J1["JetBrains plugin"]
     end
-    CI --> TAG{{"Tag v0.1.0"}}
-    TAG --> VC["Versions agree<br/>in four files?"]
+    CI --> RP{{"Release pull request:<br/>next version + changelog"}}
+    RP -- "merged" --> VC["Versions agree<br/>in every file?"]
     VC --> BLD["Build for 4 targets,<br/>.vsix and plugin zip"]
     BLD --> TRY["Install what was packed,<br/>the way a user would"]
     TRY --> REL(["GitHub release<br/>+ SHA256SUMS"])
