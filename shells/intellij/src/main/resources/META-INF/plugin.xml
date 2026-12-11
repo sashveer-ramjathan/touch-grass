@@ -6,7 +6,7 @@
        contains "intellij". The Kotlin package keeps its name; only this ID is what an IDE knows us by. -->
   <id>dev.touchgrass</id>
   <name>Touch Grass</name>
-  <version>1.0.1</version>
+  <version>1.0.2</version>
   <vendor>Touch Grass</vendor>
   <description><![CDATA[
     Go outside without leaving your editor. A small meadow in a tool window: move the pointer through
