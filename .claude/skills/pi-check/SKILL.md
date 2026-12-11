@@ -67,9 +67,15 @@ name, employer, clients, city, user name). Git ignores the file. Ask them for th
 fill it in from what you happen to know about them, and never copy its contents anywhere else.
 
 CI cannot read that file, so the maintainers' own words are given to it as a repository secret
-called `PI_DENYLIST` (same format). Only the person can set it, from their own list:
-`gh secret set PI_DENYLIST < .pi-denylist`. Never run that for them without being asked, and
-never print the list. A word that is part of the repository's own address (the owner's login) will
+called `PI_DENYLIST` (same format). Only the person can set it, from their own list.
+
+The way to do both is `bash scripts/private-words.sh`, which the person runs **in a terminal of
+their own**: it explains what to list, takes as many words as they like, refuses ones that would
+break the check (too short, part of the repository's address, already published), tests the list
+against everything published, and sets the secret. Do not run it for them and do not have them
+run it through your shell (a `!` command included): what they type would land in the
+conversation. Never run `gh secret set PI_DENYLIST` for them without being asked, and never print
+the list. A word that is part of the repository's own address (the owner's login) will
 match on every link to the repository, so it does not belong in either list.
 
 ## 4. What the check cannot see

@@ -489,6 +489,8 @@ touch-grass/
 │   ├── install.sh · install.ps1    install a release, with checksum checks
 │   ├── build-web.sh                compile the core to WebAssembly into web/pkg
 │   ├── in-docker.sh                run any build in a Linux container
+│   ├── check-pi.mjs                stops anything personal before it is published
+│   ├── private-words.sh            a wizard for the words that check cannot know are yours
 │   └── tests/                      the install scripts, tested against made-up releases
 ├── docs/
 │   ├── images/                 the pictures in this README
