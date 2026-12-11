@@ -1,6 +1,6 @@
 {
   "name": "touch-grass",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Opens the Touch Grass meadow from Claude Code, and nudges you to go there when a usage limit stops Claude.",
   "author": {
     "name": "sashveer-ramjathan"
