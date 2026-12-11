@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "publisher": "touch-grass",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/sashveer-ramjathan/touch-grass.git",
@@ -129,7 +129,7 @@
     "check:web": "tsc -p ../../web/jsconfig.json",
     "test": "tsc -p . && node --test \"out/test/*.test.js\"",
     "test:integration": "npm run media && tsc -p . && node out/integration/launch.js",
-    "package": "npm run media && npm run compile && vsce package --no-dependencies --skip-license --out touch-grass.vsix"
+    "package": "npm run media && npm run compile && vsce package --no-dependencies --out touch-grass.vsix"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

@@ -6,7 +6,7 @@
     "name": "sashveer-ramjathan"
   },
   "homepage": "https://github.com/sashveer-ramjathan/touch-grass",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "keywords": ["break", "calm", "grass"],
   "userConfig": {
     "open_on_limit": {

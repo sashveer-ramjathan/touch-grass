@@ -13,7 +13,8 @@ For VS Code, JetBrains IDEs, Herdr, Claude Code and the terminal. Irresponsibly 
 ![VS Code extension](https://img.shields.io/badge/VS%20Code-extension-007acc)
 ![JetBrains plugin](https://img.shields.io/badge/JetBrains-plugin-fe315d)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)
-![Windows, macOS, Linux](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-4f9644)<br>
+![Windows, macOS, Linux](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-4f9644)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-4f9644)](LICENSE)<br>
 ![grass: touched](https://img.shields.io/badge/grass-touched-4f9644)
 ![pollen: 0](https://img.shields.io/badge/pollen-0-f2c94c)
 ![sunscreen: not required](https://img.shields.io/badge/sunscreen-not%20required-e9a23b)
@@ -496,6 +497,7 @@ touch-grass/
 ├── .github/workflows/          ci.yml and release.yml
 ├── .claude-plugin/             the marketplace file that makes the repository installable
 ├── INSTALL.md                  install instructions an agent or a person can follow
+├── LICENSE                     MIT: do what you like with it, grass included
 └── AGENTS.md                   how to work on the code (CLAUDE.md and GEMINI.md point here)
 ```
 
@@ -635,3 +637,8 @@ it builds everything first and only then publishes, so a release is never half-e
 - [ ] **M5 JetBrains, the Herdr panel and the Claude Code plugin:** the Claude Code plugin (done); the Herdr mod (done); the JetBrains plugin (built and unit-tested; trying it in a running IDE is to do).
 - [ ] **M6 Polish:** the weekly recap (done); sound (done); install scripts and install instructions an agent can follow (done); first tagged release (to do).
 - [ ] **M7 Go outside:** blocked. No owner.
+
+## Licence
+
+[MIT](LICENSE). Use it, change it, ship it; keep the notice. The grass is provided "as is", without
+warranty of any kind, including that it counts as going outside.
