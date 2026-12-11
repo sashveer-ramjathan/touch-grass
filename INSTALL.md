@@ -64,7 +64,7 @@ ends in `/releases`, there is no release yet: go to [From source](#from-source).
 
 | File | For |
 | --- | --- |
-| `touchgrass-<version>-x86_64-unknown-linux-gnu.tar.gz` | Terminal, Linux on Intel/AMD |
+| `touchgrass-<version>-x86_64-unknown-linux-musl.tar.gz` | Terminal, Linux on Intel/AMD (static: any distribution) |
 | `touchgrass-<version>-aarch64-apple-darwin.tar.gz` | Terminal, Mac with Apple silicon |
 | `touchgrass-<version>-x86_64-apple-darwin.tar.gz` | Terminal, Mac with Intel |
 | `touchgrass-<version>-x86_64-pc-windows-msvc.zip` | Terminal, Windows |

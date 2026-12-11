@@ -111,7 +111,9 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            targets: x86_64-unknown-linux-gnu
+            # Static, so it runs on any distribution: a build against this runner's own C library
+            # only starts on systems at least as new as the runner.
+            targets: x86_64-unknown-linux-musl
           - os: windows-latest
             targets: x86_64-pc-windows-msvc
           # One macOS job builds for both kinds of Mac: its minutes cost ten times as much.
@@ -130,6 +132,7 @@ jobs:
           TARGETS: ${{ matrix.targets }}
         run: |
           mkdir -p dist
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools; fi
           for target in $TARGETS; do
             rustup target add "$target"
             cargo build --release --locked -p grass-tui --target "$target"

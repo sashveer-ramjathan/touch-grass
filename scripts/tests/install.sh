@@ -35,7 +35,7 @@ has() {
 }
 
 case "$(uname -s) $(uname -m)" in
-  "Linux x86_64") target=x86_64-unknown-linux-gnu ;;
+  "Linux x86_64") target=x86_64-unknown-linux-musl ;;
   "Darwin arm64") target=aarch64-apple-darwin ;;
   "Darwin x86_64") target=x86_64-apple-darwin ;;
   *)
@@ -135,6 +135,18 @@ if command -v curl >/dev/null 2>&1; then
   installed=no
   [ -e "$scratch/dl-bad/touchgrass" ] && installed=yes
   check "and nothing is installed from it" "$installed" no
+  if [ "$target" = x86_64-unknown-linux-musl ]; then
+    # Version 1.0.0 named its Linux build differently, and can still be asked for.
+    (
+      target=x86_64-unknown-linux-gnu
+      release "$site/releases/download/v0.1.0" 0.1.0
+    )
+    out=$(TOUCHGRASS_URL="file://$site" sh "$install" --version 0.1.0 --to "$scratch/dl-old" 2>&1)
+    check "a release from before the static Linux build is still installed" "$?" 0
+    check "and it runs" "$("$scratch/dl-old/touchgrass" version 2>&1)" "touchgrass 0.1.0"
+    out=$(sh "$install" --from "$site/releases/download/v0.1.0" --to "$scratch/from-old" 2>&1)
+    check "also from a folder" "$?" 0
+  fi
   out=$(TOUCHGRASS_URL="file://$scratch/empty-site" sh "$install" --to "$scratch/dl-none" 2>&1)
   check "with no release to be found, it fails" "$?" 1
   has "and suggests naming a version" "$out" "Pass --version"
