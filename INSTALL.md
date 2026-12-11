@@ -86,7 +86,7 @@ macOS and Linux:
 
 ```sh
 sh scripts/install.sh                    # the latest release, into ~/.local/bin
-sh scripts/install.sh --version 0.1.0    # a given release
+sh scripts/install.sh --version 1.0.1    # a given release
 sh scripts/install.sh --to /some/folder  # somewhere else
 ```
 
