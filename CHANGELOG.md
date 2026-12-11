@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/sashveer-ramjathan/touch-grass/compare/v1.0.0...v1.0.1) (2026-12-11)
+
+
+### Fixed
+
+* **install:** find the latest release on Windows without GitHub's API ([#12](https://github.com/sashveer-ramjathan/touch-grass/issues/12)) ([8ed1425](https://github.com/sashveer-ramjathan/touch-grass/commit/8ed142580ee02415fd9a3a8b3e068a58e23dd37b))
+* **release:** a Linux build that runs on any distribution ([#15](https://github.com/sashveer-ramjathan/touch-grass/issues/15)) ([4365417](https://github.com/sashveer-ramjathan/touch-grass/commit/4365417fc80694cf4240545fd8bc1a1ddeb77083))
+
 ## 1.0.0 (2026-12-11)
 
 
