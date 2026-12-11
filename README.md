@@ -110,90 +110,206 @@ And the four stages of enlightenment:
 
 ## Install
 
-The quickest way is to make a robot do it, which is very much in the spirit of the thing. Open this
-repository in Claude Code, Codex, Cursor, Copilot, Gemini CLI or another agent and say, naming the
-platform you want:
+[![latest release](https://img.shields.io/github/v/release/sashveer-ramjathan/touch-grass?label=latest%20release&color=4f9644)](https://github.com/sashveer-ramjathan/touch-grass/releases/latest)
 
-> *"Read INSTALL.md and install Touch Grass for VS Code."*
+Pick where you want the meadow. Install as many as you like: they all share one progress file, so
+your level and streak follow you around.
 
-[INSTALL.md](INSTALL.md) is written for agents and people alike: every platform, from a release or
-from source, with a check for each. By hand, the short version is:
+| You use | What you get | How | Needs |
+|---|---|---|---|
+| A terminal | `touchgrass`, the meadow drawn in text | [One command](#terminal) | Nothing |
+| VS Code, Cursor, Windsurf, VSCodium | The meadow in a tab, the side bar or the bottom panel | [A `.vsix` file](#vs-code-and-its-forks) | VS Code 1.90 or later |
+| A JetBrains IDE | The meadow in a tool window | [A plugin repository, or a zip](#jetbrains-ides) | A 2025.3 or later IDE |
+| Claude Code | `/touch-grass:open`, and a nudge when a usage limit stops Claude | [Two commands](#claude-code) | The terminal program or the VS Code extension |
+| Herdr | A stats panel and command palette entries | [One script](#herdr) | The terminal program |
 
-<table>
-<tr><th>Terminal</th><th>VS Code, Cursor, Windsurf</th></tr>
-<tr valign="top"><td>
+Every release is on the [releases page](https://github.com/sashveer-ramjathan/touch-grass/releases/latest),
+with a checksum for each file. Nothing needs an account.
 
-```bash
-# macOS and Linux, into ~/.local/bin
-sh scripts/install.sh
+### Terminal
 
-# Windows
-powershell -ExecutionPolicy Bypass -File scripts/install.ps1
+**macOS and Linux**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/sashveer-ramjathan/touch-grass/main/scripts/install.sh | sh
 ```
 
-Downloads the latest release, checks it against the
-checksums, installs it and runs it once. Run it again to update.
+**Windows** (PowerShell)
 
-</td><td>
-
-```bash
-scripts/build-web.sh
-cd shells/vscode
-npm ci && npm run package
-code --install-extension touch-grass.vsix
+```powershell
+irm https://raw.githubusercontent.com/sashveer-ramjathan/touch-grass/main/scripts/install.ps1 | iex
 ```
 
-Then **Touch Grass: Open the Meadow** in the command
-palette, or the grass icon in the activity bar.
+Then run `touchgrass`. To leave, press `q`; to go outside, close the laptop.
 
-</td></tr>
-<tr><th>JetBrains IDEs</th><th>Claude Code</th></tr>
-<tr valign="top"><td>
+The script downloads the latest release for your machine, refuses it unless it matches the published
+checksum, installs it, and runs it once to prove it works. It goes into `~/.local/bin` on macOS and
+Linux and `%LOCALAPPDATA%\Programs\touch-grass` on Windows. Run the same command again to update.
+(It is good manners to read any script from the internet before piping it into a shell.
+[Here](scripts/install.sh) [they are](scripts/install.ps1).)
 
-```bash
-scripts/build-web.sh
-cd shells/intellij && ./gradlew buildPlugin
+If your shell says `touchgrass: command not found`, that folder is not on your PATH yet. The script
+tells you when that is the case and what to add; open a new terminal afterwards.
+
+<details>
+<summary><b>Options, a specific version, or doing it by hand</b></summary>
+
+<br>
+
+From a clone of this repository the scripts take options:
+
+```sh
+sh scripts/install.sh --version 1.0.1     # that release, not the latest
+sh scripts/install.sh --to /some/folder   # somewhere other than ~/.local/bin
+sh scripts/install.sh --from ./downloads  # from files you already downloaded; nothing is fetched
 ```
 
-**Settings | Plugins | Install Plugin from Disk...**, pick
-the zip in `build/distributions`, restart.
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -Version 1.0.1
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -To D:\tools\touch-grass
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -AddToPath   # also put the folder on your PATH
+```
 
-</td><td>
+By hand, download the file for your machine and `SHA256SUMS` from the
+[releases page](https://github.com/sashveer-ramjathan/touch-grass/releases/latest):
+
+| Your machine | File |
+|---|---|
+| Linux, Intel or AMD (any distribution; it is a static program) | `touchgrass-<version>-x86_64-unknown-linux-musl.tar.gz` |
+| Mac with Apple silicon | `touchgrass-<version>-aarch64-apple-darwin.tar.gz` |
+| Mac with Intel | `touchgrass-<version>-x86_64-apple-darwin.tar.gz` |
+| Windows, Intel or AMD (and ARM, under emulation) | `touchgrass-<version>-x86_64-pc-windows-msvc.zip` |
+| Linux on ARM | No build yet: [build it from source](#from-source) |
+
+Check it, unpack it, and put `touchgrass` somewhere on your PATH:
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS   # macOS: shasum -a 256 --check --ignore-missing SHA256SUMS
+tar -xzf touchgrass-*.tar.gz
+```
+
+</details>
+
+### VS Code and its forks
+
+The extension is not on the Marketplace yet, so it installs from a file:
+
+1. Download `touch-grass-<version>.vsix` from the
+   [latest release](https://github.com/sashveer-ramjathan/touch-grass/releases/latest).
+2. Install it: in the Extensions view, open the `...` menu and choose **Install from VSIX...**
+   Or from a terminal:
+
+   ```sh
+   code --install-extension touch-grass-1.0.1.vsix
+   ```
+
+   For a fork, use its own command in place of `code`: `cursor`, `windsurf` or `codium`.
+3. Run **Touch Grass: Open the Meadow** from the command palette, or click the grass icon in the
+   activity bar.
+
+It is one file for every operating system. Settings live under `touchGrass.*`; the details are in
+[shells/vscode](shells/vscode/README.md).
+
+### JetBrains IDEs
+
+**So that it updates by itself:** open **Settings | Plugins**, click the gear icon, choose
+**Manage Plugin Repositories...** and add this address. Touch Grass then shows up in the Marketplace
+tab like any other plugin, and the IDE offers each new version.
+
+```
+https://github.com/sashveer-ramjathan/touch-grass/releases/latest/download/updatePlugins.xml
+```
+
+**Or from a file:** download `touch-grass-intellij-<version>.zip` from the
+[latest release](https://github.com/sashveer-ramjathan/touch-grass/releases/latest), then
+**Settings | Plugins**, the gear icon, **Install Plugin from Disk...** Pick the zip as it is (do not
+unpack it) and restart the IDE.
+
+Either way, the meadow is under **View | Tool Windows | Touch Grass**.
+
+> [!NOTE]
+> The plugin builds and passes its tests, but nobody has yet reported back from a running IDE. If
+> you are the first, [say how it went](https://github.com/sashveer-ramjathan/touch-grass/issues).
+
+### Claude Code
+
+Inside Claude Code:
 
 ```
 /plugin marketplace add sashveer-ramjathan/touch-grass
 /plugin install touch-grass@touch-grass
 ```
 
-Then `/touch-grass:open`. The status line set-up is in
+Then `/touch-grass:open`. It opens the meadow in VS Code if the extension is installed, and
+otherwise the terminal program in a new window, so install one of those too. The nudge at a usage
+limit appears in the status line; setting that up is in
 [shells/claude-code](shells/claude-code/README.md).
 
-</td></tr>
-<tr><th>Herdr</th><th>Just looking</th></tr>
-<tr valign="top"><td>
+### Herdr
 
-```bash
+Herdr shows the meadow by running the terminal program in a pane, so install the
+[terminal program](#terminal) first. Then, from a clone of this repository (on Windows, in Git Bash):
+
+```sh
 sh shells/herdr/install.sh
 ```
 
-Needs the terminal program on your PATH. Adds two command
-palette entries; see [shells/herdr](shells/herdr/README.md).
+It adds two command palette entries: one opens the meadow in a pane, the other a panel with your
+level, streak and stamps. [shells/herdr](shells/herdr/README.md) has the rest.
 
-</td><td>
+### From source
 
-```bash
-touchgrass preview mara breeze --braille
+For Linux on ARM, for the newest code, or because you like watching Rust compile.
+
+```sh
+git clone https://github.com/sashveer-ramjathan/touch-grass.git
+cd touch-grass
+rustup toolchain install   # the pinned toolchain and the WebAssembly target, from rust-toolchain.toml
 ```
 
-Prints one frame as text and exits. Or open
-`docs/prototype/index.html` for the original browser sketch.
+| To build | You need | Then |
+|---|---|---|
+| The terminal program | [Rust](https://rustup.rs); on Windows also the Visual Studio C++ Build Tools | `cargo install --path crates/grass-tui --locked` |
+| The VS Code extension | Rust and [Node](https://nodejs.org) 22 or later | `bash scripts/build-web.sh`<br>`cd shells/vscode && npm ci && npm run package`<br>`code --install-extension touch-grass.vsix --force` |
+| The JetBrains plugin | Rust and JDK 21 | `bash scripts/build-web.sh`<br>`cd shells/intellij && ./gradlew buildPlugin`<br>then install the zip in `build/distributions` from disk |
 
-</td></tr>
-</table>
+On Windows, run these in Git Bash. `scripts/build-web.sh` compiles the simulation to WebAssembly,
+which the extension and the plugin both ship, so it comes first. The first Gradle run downloads an
+IDE to compile against, which is more than a gigabyte of somebody else's grass.
 
-Or, with no clone at all, `curl -fsSL https://raw.githubusercontent.com/sashveer-ramjathan/touch-grass/main/scripts/install.sh | sh`
-(read it first; that is good manners with any script from the internet). The programs are not code-signed yet: a managed Windows machine or macOS
-Gatekeeper may refuse to run the terminal program, and the install scripts say so when that happens.
+If a company laptop refuses to run what it has just compiled, `scripts/in-docker.sh` builds in a
+container instead; [INSTALL.md](INSTALL.md#when-the-machine-will-not-run-what-it-builds) says how.
+
+### Check, update, remove
+
+| | Check it worked | Update | Remove |
+|---|---|---|---|
+| Terminal | `touchgrass version` | Run the install command again | Delete the `touchgrass` program |
+| VS Code | `code --list-extensions` lists `touch-grass.touch-grass` | Install the newer `.vsix` | `code --uninstall-extension touch-grass.touch-grass` |
+| JetBrains | The tool window shows the meadow | By itself with the plugin repository; otherwise install the newer zip | **Settings \| Plugins** |
+| Claude Code | `claude plugin list` | `claude plugin update touch-grass@touch-grass` | `claude plugin uninstall touch-grass@touch-grass` |
+| Herdr | The script ends with `check passed` | `git pull`, then the script again | `sh shells/herdr/install.sh --remove` |
+
+Installing, updating and removing never touch your progress. It lives in one file:
+`%APPDATA%\touch-grass\state.json` on Windows, `~/Library/Application Support/touch-grass/state.json`
+on macOS and `~/.local/state/touch-grass/state.json` on Linux.
+
+### Or make a robot do it
+
+Very much in the spirit of the thing. Open this repository in Claude Code, Codex, Cursor, Copilot,
+Gemini CLI or another agent and say, naming the platform you want:
+
+> *"Read INSTALL.md and install Touch Grass for VS Code."*
+
+[INSTALL.md](INSTALL.md) is written for agents and people alike: every platform, from a release or
+from source, with a check for each step and what to do when something is blocked.
+
+### If it will not run
+
+The programs are not code-signed yet. A managed Windows machine may block a program it has not seen
+before, and macOS may refuse one that was downloaded with a browser; the install scripts say so when
+it happens. The VS Code extension and the JetBrains plugin are not programs of their own and are not
+affected. More in [INSTALL.md](INSTALL.md#if-something-is-blocked).
 
 ## The world
 
