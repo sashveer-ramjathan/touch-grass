@@ -20,6 +20,14 @@ updates:
     groups:
       extension:
         patterns: ["*"]
+    ignore:
+      # These types have to describe the oldest VS Code the extension supports (engines.vscode in
+      # package.json); a newer version fails the package step.
+      - dependency-name: "@types/vscode"
+      # The extension runs on the Node inside VS Code, so types for a newer major Node would describe
+      # one that is not there.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: gradle
     directory: /shells/intellij
     schedule:
