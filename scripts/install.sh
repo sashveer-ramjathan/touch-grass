@@ -40,12 +40,17 @@ while [ $# -gt 0 ]; do
 done
 
 case "$(uname -s) $(uname -m)" in
-  "Linux x86_64") target=x86_64-unknown-linux-gnu ;;
+  "Linux x86_64") target=x86_64-unknown-linux-musl ;;
   "Darwin arm64") target=aarch64-apple-darwin ;;
   "Darwin x86_64") target=x86_64-apple-darwin ;;
   MINGW* | MSYS* | CYGWIN*) fail "on Windows use scripts/install.ps1" ;;
   *) fail "there is no build for $(uname -s) $(uname -m). Build it instead: cargo install --path crates/grass-tui" ;;
 esac
+
+# The Linux build is static, so it runs on any distribution. Version 1.0.0 had a different one,
+# under another name, that needs a very new system; it is used only when there is nothing else.
+older=
+[ "$target" = x86_64-unknown-linux-musl ] && older=x86_64-unknown-linux-gnu
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -72,16 +77,23 @@ else
     version=$(latest) || version=
     [ -n "$version" ] || fail "could not find the latest release at $base/releases (is there one yet?). Pass --version to name one."
   fi
-  for file in "touchgrass-$version-$target.tar.gz" SHA256SUMS; do
-    fetch "$base/releases/download/v$version/$file" "$dir/$file" ||
+  file=touchgrass-$version-$target.tar.gz
+  if ! fetch "$base/releases/download/v$version/$file" "$dir/$file"; then
+    rm -f "$dir/$file"
+    was=touchgrass-$version-$older.tar.gz
+    [ -n "$older" ] && fetch "$base/releases/download/v$version/$was" "$dir/$was" ||
       fail "could not download $file for version $version from $base/releases. Does that release exist, and does it have a build for $target?"
-  done
+  fi
+  fetch "$base/releases/download/v$version/SHA256SUMS" "$dir/SHA256SUMS" ||
+    fail "could not download SHA256SUMS for version $version from $base/releases."
 fi
 
 # With several versions in the folder and none asked for, the last by name is taken.
 archive=
-for file in "$dir"/touchgrass-${version:-*}-"$target".tar.gz; do
-  [ -f "$file" ] && archive=$file
+for kind in $older $target; do
+  for file in "$dir"/touchgrass-${version:-*}-"$kind".tar.gz; do
+    [ -f "$file" ] && archive=$file
+  done
 done
 [ -n "$archive" ] || fail "no touchgrass-${version:-*}-$target.tar.gz in $dir"
 name=$(basename "$archive")
