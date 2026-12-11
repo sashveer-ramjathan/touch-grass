@@ -38,13 +38,22 @@ try {
         $ProgressPreference = 'SilentlyContinue'   # the progress bar makes downloads many times slower
         try {
             if (-not $Version) {
+                # The address of the latest release redirects to the page of its tag. GitHub's API would
+                # answer the same question, but only 60 times an hour for everybody behind one network
+                # address, which an office uses up.
+                $location = ''
                 try {
-                    $latest = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers @{ 'User-Agent' = 'touch-grass-install' }
+                    $request = [Net.HttpWebRequest]::Create("https://github.com/$repo/releases/latest")
+                    $request.Method = 'HEAD'
+                    $request.AllowAutoRedirect = $false
+                    $request.UserAgent = 'touch-grass-install'
+                    $response = $request.GetResponse()
+                    try { $location = [string]$response.Headers['Location'] } finally { $response.Close() }
                 } catch {
-                    throw "Could not find the latest release of $repo (is there one yet?). Pass -Version to name one."
+                    throw "Could not reach the releases of $repo. Pass -Version to name one."
                 }
-                $Version = ([string]$latest.tag_name).TrimStart('v')
-                if (-not $Version) { throw "The latest release of $repo has no version. Pass -Version to name one." }
+                if ($location -match '/releases/tag/v([^/?#]+)$') { $Version = $Matches[1] }
+                if (-not $Version) { throw "Could not find the latest release of $repo (is there one yet?). Pass -Version to name one." }
             }
             foreach ($file in @("touchgrass-$Version-$target.zip", 'SHA256SUMS')) {
                 try {
