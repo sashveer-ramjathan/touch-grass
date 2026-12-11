@@ -2,6 +2,7 @@
 // with the same settings, status text and progress file as the VS Code extension.
 
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
+import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
@@ -26,9 +27,11 @@ repositories {
 
 dependencies {
   intellijPlatform {
-    // Compiled against the oldest IDE the plugin says it supports (sinceBuild below), so nothing
-    // newer than that IDE has can slip in.
+    // Compiled against the oldest IDE line the plugin says it supports (2025.3, sinceBuild below), so
+    // nothing newer than that line has can slip in.
     intellijIdea("2025.3.6.3")
+    // The embedded browser, which plugin.xml declares a dependency on.
+    bundledPlugin("com.intellij.modules.jcef")
   }
   testImplementation(platform("org.junit:junit-bom:6.1.3"))
   testImplementation("org.junit.jupiter:junit-jupiter")
@@ -43,6 +46,10 @@ kotlin {
     // IDE 2025.3 comes with the Kotlin 2.2 standard library, and that is the one the plugin runs on.
     apiVersion = KotlinVersion.KOTLIN_2_2
     languageVersion = KotlinVersion.KOTLIN_2_2
+    // Without this, every class that implements one of the IDE's Kotlin interfaces gets a copy of
+    // each method it did not override, calling the interface's. The plugin would then depend on
+    // deprecated and experimental methods it never mentions, and break when one of them goes.
+    jvmDefault = JvmDefaultMode.NO_COMPATIBILITY
   }
 }
 
@@ -54,14 +61,20 @@ intellijPlatform {
 
   pluginConfiguration {
     ideaVersion {
-      sinceBuild = "253"
+      // 2025.3.1: the first IDE that knows the embedded browser by the name plugin.xml asks for.
+      sinceBuild = "253.29346"
       untilBuild = provider { null }
     }
   }
 
   pluginVerification {
     ides {
-      // The newest IDE, to catch anything removed since the one the plugin is compiled against.
+      // The oldest IDE the plugin claims to support, and the newest, to catch anything removed since
+      // the one it is compiled against, a dependency the IDE does not have, and a descriptor the
+      // Marketplace would refuse. It does not know which plugin can see which classes: it passed a
+      // build without the dependency on the embedded browser, which fails in a running 2026.2.
+      // DescriptorTest guards that line; only a running IDE proves the rest.
+      create(IntelliJPlatformType.IntellijIdea, "2025.3.1")
       create(IntelliJPlatformType.IntellijIdea, "2026.3.1")
     }
   }

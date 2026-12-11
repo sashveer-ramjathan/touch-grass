@@ -21,16 +21,24 @@ class MeadowToolWindowFactory : ToolWindowFactory, DumbAware {
   }
 
   /** The meadow, or a line saying why there is none: some IDE runtimes come without a browser. */
-  private fun meadow(project: Project, toolWindow: ToolWindow): JComponent {
-    if (!JBCefApp.isSupported()) {
-      return JBLabel("The meadow needs the IDE's embedded browser (JCEF), and this IDE is running without it.", SwingConstants.CENTER)
-    }
-    return try {
-      MeadowPanel(project, toolWindow.disposable).component
+  private fun meadow(project: Project, toolWindow: ToolWindow): JComponent =
+    try {
+      if (JBCefApp.isSupported()) {
+        MeadowPanel(project, toolWindow.disposable).component
+      } else {
+        JBLabel("The meadow needs the IDE's embedded browser (JCEF), and this IDE is running without it.", SwingConstants.CENTER)
+      }
     } catch (error: Exception) {
-      thisLogger().warn("Touch Grass could not start the embedded browser", error)
-      JBLabel("The meadow could not be opened: ${error.message ?: error.javaClass.simpleName}", SwingConstants.CENTER)
+      unopened(error)
+    } catch (error: LinkageError) {
+      // The browser's classes are not where this build of the plugin expects them. Version 1.0.1 met
+      // this in 2026.2, and the IDE showed a stack trace: an Error is not an Exception.
+      unopened(error)
     }
+
+  private fun unopened(error: Throwable): JComponent {
+    thisLogger().warn("Touch Grass could not start the embedded browser", error)
+    return JBLabel("The meadow could not be opened: ${error.message ?: error.javaClass.simpleName}", SwingConstants.CENTER)
   }
 
   companion object {
