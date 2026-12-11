@@ -39,6 +39,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Nothing personal goes into a release
+        env:
+          PI_DENYLIST: ${{ secrets.PI_DENYLIST }}
+        run: node scripts/check-pi.mjs --all
       - name: Read the version, and decide whether this push is a release
         id: read
         run: |

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Stops a commit whose message carries something personal, such as a co-author's real e-mail address.
+# Turn on with: git config core.hooksPath .githooks
+exec node "$(git rev-parse --show-toplevel)/scripts/check-pi.mjs" --text "the commit message" < "$1"

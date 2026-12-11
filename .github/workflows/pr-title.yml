@@ -1,7 +1,9 @@
-name: pull request title
+name: pull request text
 
 # Pull requests are squash-merged, so the title becomes the commit on main, the line in the
-# changelog, and what decides the next version. It has to be a conventional commit.
+# changelog, and what decides the next version: it has to be a conventional commit. The title, the
+# branch name and the description are also published as they are, so nothing personal goes in
+# them. Both are checked again whenever the pull request is edited.
 
 on:
   pull_request:
@@ -25,3 +27,28 @@ jobs:
             echo "::error::The title must be a conventional commit, such as 'feat(web): a recap card you can save' or 'fix: the streak resets a day early'. Types: feat, fix, docs, test, ci, chore, refactor, perf, build, revert. No full stop at the end."
             exit 1
           fi
+
+  privacy:
+    name: nothing personal in the title or description
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Check the title, the branch name and the description
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          BODY: ${{ github.event.pull_request.body }}
+          PI_DENYLIST: ${{ secrets.PI_DENYLIST }}
+        run: |
+          # What is checked out is the pull request merged into its base, so the first parent is
+          # the base: the checker comes from there, where the pull request cannot have edited it.
+          checker=scripts/check-pi.mjs
+          if git cat-file -e "HEAD^1:scripts/check-pi.mjs" 2>/dev/null; then
+            git show "HEAD^1:scripts/check-pi.mjs" > "$RUNNER_TEMP/check-pi.mjs"
+            checker=$RUNNER_TEMP/check-pi.mjs
+          fi
+          printf '%s\n%s\n%s\n' "$TITLE" "$BRANCH" "$BODY" | node "$checker" --text "the pull request's title, branch name or description"

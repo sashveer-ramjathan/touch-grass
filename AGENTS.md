@@ -68,7 +68,8 @@ their name, e-mail address, employer, city, user name, machine name or the paths
   `git config user.email` ends in `@users.noreply.github.com`; if not, stop and ask the person to
   set it (GitHub shows theirs under Settings, Emails). Never set it to an address you guessed.
 - **Run `node scripts/check-pi.mjs` before every commit and `--range origin/main..HEAD` before every
-  push.** CI runs the same check on every pull request and it cannot be skipped.
+  push.** CI runs the same check first, on every pull request and on `main`, over the files, the
+  commit messages and the names and addresses on the commits; nothing else runs until it passes.
 - **Use stand-ins**: `~` or `$HOME` for a home folder, `you@example.com`, and a city nobody here
   lives in (Reykjavik, Wellington) wherever a city is needed, screenshots included.
 - **Look at every picture before adding it.** The check cannot read pixels. A screenshot must not
@@ -77,7 +78,8 @@ their name, e-mail address, employer, city, user name, machine name or the paths
   commit does not remove it from history; the person has to decide what to do.
 
 In Claude Code the `pi-check` and `contribute` skills in `.claude/skills` walk through this, and a
-hook runs the check before any `git commit` or `git push`.
+hook runs the check before a file is written, before `git commit` and `git push`, and before a
+`gh` command that posts text. When it stops you, fix what it found; do not route around it.
 
 House style: small files; a comment at the top of each file saying in plain words what it is for;
 comments that explain why, not what; tests named as sentences. Commit messages follow Conventional

@@ -18,26 +18,49 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
-  lint:
-    name: format and lint
+  # First, and alone: every other job waits for this one, so a change that carries a real e-mail
+  # address, a home folder, a token or a word from the private list fails within seconds and
+  # nothing else runs. On a pull request it reads every commit the pull request adds (what they
+  # add, their messages, and who is recorded as author and committer). On main, which is where a
+  # merge lands, it reads every file and every commit there is.
+  privacy:
+    name: nothing personal
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          # The whole history: the next step reads the commits a pull request adds.
+          # The whole history: commits are read, not only files.
           fetch-depth: 0
-      - name: Nothing personal in this change
+      - name: The checker works
+        run: node --test scripts/tests/check-pi.test.mjs
+      - name: Nothing personal in the files, the commit messages or the people on the commits
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.base_ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # Optional: words that are personal to the maintainers, one a line, kept as a secret so
+          # that the list itself is never published. The check never prints them.
+          PI_DENYLIST: ${{ secrets.PI_DENYLIST }}
         run: |
-          node --test scripts/tests/check-pi.test.mjs
           if [ "$EVENT" = pull_request ]; then
-            node scripts/check-pi.mjs --range "origin/$BASE..$HEAD_SHA"
+            # The checker is taken from the branch being merged into, so that a pull request
+            # cannot switch the check off by editing it.
+            checker=scripts/check-pi.mjs
+            if git cat-file -e "origin/$BASE:scripts/check-pi.mjs" 2>/dev/null; then
+              git show "origin/$BASE:scripts/check-pi.mjs" > "$RUNNER_TEMP/check-pi.mjs"
+              checker=$RUNNER_TEMP/check-pi.mjs
+            fi
+            node "$checker" --range "origin/$BASE..$HEAD_SHA"
           else
             node scripts/check-pi.mjs --all
           fi
+
+  lint:
+    name: format and lint
+    needs: privacy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - name: One version, in every file that carries it
         run: |
           node --test scripts/tests/version.test.mjs
@@ -49,6 +72,7 @@ jobs:
 
   test:
     name: test (${{ matrix.os }})
+    needs: privacy
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -72,6 +96,7 @@ jobs:
 
   plugin:
     name: plugin, Herdr mod and install scripts (${{ matrix.os }})
+    needs: privacy
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -110,6 +135,7 @@ jobs:
 
   intellij:
     name: JetBrains plugin
+    needs: privacy
     runs-on: ubuntu-latest
     env:
       TOUCHGRASS_TOOLS: /home/runner/.cache/touch-grass-tools
@@ -145,6 +171,7 @@ jobs:
 
   web:
     name: web bundle and VS Code extension
+    needs: privacy
     runs-on: ubuntu-latest
     env:
       # Outside target/, so the Rust cache does not tidy it away.

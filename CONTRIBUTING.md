@@ -23,8 +23,12 @@ a commit, a screenshot or a pull request.
   (`git config user.email "<id>+<login>@users.noreply.github.com"`; GitHub shows yours under
   Settings, Emails). CI refuses commits made with any other kind of address.
 - `node scripts/check-pi.mjs` looks at what you have staged for e-mail addresses, home folder
-  paths and pasted tokens. `git config core.hooksPath .githooks` runs it for you on every commit
-  and push.
+  paths and pasted tokens. `git config core.hooksPath .githooks` runs it for you on every commit,
+  commit message and push.
+- CI runs it before anything else, on every pull request and on `main`: over what your commits
+  add, their messages (a `Co-authored-by` line with a real address counts), and the name and
+  address recorded on each commit. It also reads the pull request's title, branch name and
+  description. If it fails, nothing else runs.
 - List words that are yours alone (name, employer, city) in a file called `.pi-denylist`, one a
   line. Git ignores it, and the check then looks for those too.
 - Screenshots: a clean browser profile, made-up progress, and a city you do not live in.
@@ -34,7 +38,8 @@ a commit, a screenshot or a pull request.
 Agents are welcome here; half the point of the project is a nudge to step away while one works.
 `AGENTS.md` is written for them, and Claude Code picks up two skills from `.claude/skills`:
 `contribute` (this page, as steps) and `pi-check` (the section above, as steps). A hook runs the
-personal-details check before an agent's `git commit` or `git push`.
+personal-details check before an agent writes a file, commits, pushes or posts to GitHub, and
+Claude Code's own "generated with" and co-author lines are switched off for this repository.
 
 ## Ideas that fit
 
