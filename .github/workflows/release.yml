@@ -61,7 +61,7 @@ jobs:
       - name: Open or update the release pull request
         id: please
         if: github.event_name == 'push' && steps.read.outputs.release != 'true'
-        uses: googleapis/release-please-action@v4
+        uses: googleapis/release-please-action@v5
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
